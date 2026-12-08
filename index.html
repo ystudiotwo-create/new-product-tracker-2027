@@ -169,6 +169,13 @@ button.pcard:hover{border-color:var(--muted)}
 .p-lock{background:var(--fg);color:var(--bg)}
 .p-blocked{background:var(--block);color:#fff}
 .p-slip{background:transparent;color:var(--danger);border:1px solid var(--danger)}
+.p-paused{background:var(--line);color:var(--muted);border:1px dashed var(--muted)}
+/* paused projects: frozen, grey */
+.pcard.paused{background:var(--surface);border-style:dashed;filter:grayscale(1);opacity:.7}
+tr.paused td{opacity:.5}
+.dg-lab.paused>*{opacity:.55}
+.dg-tr.paused .dg-seg{background:repeating-linear-gradient(135deg,var(--surface) 0 5px,var(--line) 5px 7px);color:var(--muted);border-color:var(--line);filter:grayscale(1)}
+.box.paused{background:var(--surface);border:1px dashed var(--muted)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent-bright)}
 .row-task{display:grid;gap:6px;padding-block:8px;border-bottom:1px solid var(--line)}
@@ -264,12 +271,21 @@ details.newp .in{padding:0 16px 16px;display:grid;gap:12px}
 .dg{--label:260px;display:grid;grid-template-columns:var(--label) minmax(var(--tw),1fr);font-size:13px}
 .dg-lab{position:sticky;left:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:8px 12px;min-height:52px;display:flex;flex-direction:column;justify-content:center;gap:2px;min-width:0}
 .dg-lab .linkbtn{font-size:13px}
-.dg-hl{position:sticky;left:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 12px;font-weight:700;height:34px;display:flex;align-items:center}
-.dg-hd{position:relative;background:var(--surface);border-bottom:1px solid var(--line);height:34px}
-.dg-hd span{position:absolute;top:0;bottom:0;display:flex;align-items:center;padding-left:6px;font-size:12px;font-family:var(--font-data);color:var(--muted);white-space:nowrap;border-left:1px solid var(--line)}
-.dg-hd span b{color:var(--fg);margin-right:4px}
+.dg-hl{position:sticky;left:0;z-index:3;background:var(--surface);border-bottom:1px solid var(--line);border-right:1px solid var(--line);padding:0 12px;font-weight:700;height:44px;display:flex;align-items:center}
+.dg-hd{position:relative;background:var(--surface);border-bottom:1px solid var(--line);height:44px;cursor:zoom-in;overflow:hidden}
+.dg-hd span{position:absolute;display:flex;align-items:center;padding-left:6px;font-size:12px;font-family:var(--font-data);color:var(--muted);white-space:nowrap;border-left:1px solid var(--line);overflow:hidden}
+.dg-hd .top span{top:0;height:20px;font-weight:700;color:var(--fg)}
+.dg-hd .bot span{top:20px;bottom:0}
+.dg-hd .bot.day span{padding-left:0;justify-content:center;font-size:11px}
+.dg-hd .bot span.we{color:var(--danger);opacity:.7}
+.dg-lines .we{width:auto;background:var(--surface);opacity:.7}
+.zoom{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.zoom .vsw button{padding:4px 10px;min-width:32px}
+.zoom .lv{font-weight:700;color:var(--fg);min-width:3em;text-align:center}
+.dgtip{position:fixed;z-index:60;pointer-events:none;background:var(--fg);color:var(--bg);font-size:12px;line-height:1.5;padding:6px 10px;border-radius:6px;max-width:300px;box-shadow:0 4px 14px rgba(0,0,0,.2)}
+.dgtip b{display:block}
 .dg-tr{position:relative;border-bottom:1px solid var(--line);min-height:52px}
-.dg-lines{position:absolute;top:34px;bottom:0;left:var(--label);right:0;pointer-events:none}
+.dg-lines{position:absolute;top:44px;bottom:0;left:var(--label);right:0;pointer-events:none}
 .dg-lines i{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
 .dg-lines .today{width:2px;background:var(--danger);z-index:1}
 .dg-seg{position:absolute;top:12px;bottom:12px;min-width:4px;border-radius:4px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;padding:0 4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:left;z-index:1}
@@ -429,7 +445,7 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
     <button class="tab" role="tab" id="tab-gift" data-tab="gift" aria-controls="pane-type">企禮客製案</button>
     <button class="tab end" role="tab" id="tab-admin" data-tab="admin" aria-controls="pane-admin">設定與紀錄</button>
   </div></div>
-  <div class="subnav"><div class="wrap" style="display:flex;align-items:center"><span class="lbl">本頁</span><nav class="nav" id="secNav" aria-label="本頁章節"></nav></div></div>
+  <div class="subnav"><div class="wrap" style="display:flex;align-items:center"><nav class="nav" id="secNav" aria-label="章節"></nav></div></div>
   <div class="progress" aria-hidden="true"><i id="prog"></i></div>
 </header>
 
@@ -494,8 +510,8 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
   </section>
   <section id="allTimeline" data-nav="時程圖">
     <div class="wrap">
-      <div class="toolbar"><b>時程圖</b><div class="legend" id="allLegend"></div></div>
-      <div class="gscroll" id="allGantt"></div>
+      <div class="toolbar"><b>時程圖</b><div class="zoom" id="allZoom" data-zkey="all"></div><div class="legend" id="allLegend"></div></div>
+      <div class="gscroll" id="allGantt" data-zkey="all"></div>
     </div>
   </section>
   <section id="allTable" data-nav="專案清單">
@@ -537,8 +553,8 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
   </section>
   <section id="tyTimeline" data-nav="時程圖">
     <div class="wrap">
-      <div class="toolbar"><b>時程圖</b><div class="legend" id="tyLegend"></div></div>
-      <div class="gscroll" id="tyGantt"></div>
+      <div class="toolbar"><b>時程圖</b><div class="zoom" id="tyZoom" data-zkey="ty"></div><div class="legend" id="tyLegend"></div></div>
+      <div class="gscroll" id="tyGantt" data-zkey="ty"></div>
     </div>
   </section>
   <section id="tyTable" data-nav="階段進度">
@@ -640,8 +656,9 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
     <div class="wrap">
       <div class="sec-head">
         <div><div class="eyebrow">Email 提醒</div><h2>誰會在什麼時候收到提醒</h2>
-        <details class="help"><summary>寄送方式</summary><p>每天早上 8:45 依下方規則寄出，週一另寄本週摘要。提醒寄給任務主責人；沒有指定主責人時寄給負責部門的全部成員。</p></details></div>
+        <details class="help"><summary>寄送方式</summary><p>每天早上 8:45（台灣時間）依下方規則寄出，週一另附本週進行中的項目。年度任務寄給主責人，沒有主責人時寄給負責部門全部成員；專案寄給主責人與參與成員。暫停或停止的專案不會寄。</p></details></div>
       </div>
+      <div class="panel" id="mailMode" style="margin-bottom:16px"></div>
       <div class="rem">
         <div class="panel"><h3>提醒規則</h3><div id="remSettings"></div></div>
         <div class="panel"><h3 id="previewTitle">今天會寄出的提醒</h3><div id="remPreview" class="stack"></div></div>
@@ -676,6 +693,7 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="config.js"></script>
+<script src="remind.js"></script>
 <script src="backend.js"></script>
 </body>
 </html>
