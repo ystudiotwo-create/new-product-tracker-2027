@@ -181,77 +181,128 @@ function normProj(p){
   if(isInternal(p)){const c=p.cells||{};st=prodCols().map(t=>({k:t.id,n:t.sub,s:pStart(p,t),e:pEnd(p,t),v:c[t.id]||''}));}
   else st=(p.stages||[]).map(x=>({k:x.k,n:x.n,s:pd(x.start),e:pd(x.end),v:x.v||''}));
   st=st.filter(x=>x.v!=='skip');
-  const td=today();st.forEach(x=>x.late=!p.dropped&&x.v!=='done'&&td>x.e);
+  const td=today();st.forEach(x=>x.late=!frozen(p)&&x.v!=='done'&&td>x.e);
   const done=st.filter(x=>x.v==='done').length;
   const start=st.length?new Date(Math.min(...st.map(x=>x.s))):td,end=st.length?new Date(Math.max(...st.map(x=>x.e))):td;
   const cur=st.find(x=>x.v!=='done')||null;
   const lateD=Math.max(0,...st.filter(x=>x.late).map(x=>days(x.e,td)));
   let state;
   if(p.dropped)state={k:'todo',l:'已停止'};
+  else if(p.paused)state={k:'paused',l:'已暫停'};
   else if(st.length&&done===st.length)state={k:'done',l:'已完成'};
   else if(st.some(x=>x.v==='issue'))state={k:'blocked',l:'有問題'};
   else if(lateD>0)state={k:'over',l:'逾期 '+lateD+' 天'};
   else if(td<start)state={k:'todo',l:'未開始'};
   else state={k:'active',l:'進行中'};
-  return {p,type:pType(p),name:p.name,stages:st,start,end,done,total:st.length,cur,state,
+  return {p,type:pType(p),name:p.name,stages:st,start,end,done,total:st.length,cur,state,paused:!!p.paused&&!p.dropped,
     closed:!!p.dropped||(st.length>0&&done===st.length),due:p.due?pd(p.due):end};
 }
+// paused = frozen for now and expected back; stopped = dropped for good. Both lock status changes and lateness.
+function frozen(p){return !!(p&&(p.dropped||p.paused));}
+const frozenCls=p=>p.dropped?'dropped':p.paused?'paused':'';
+const pausedSince=p=>p.paused&&p.paused.at?new Date(p.paused.at):null;
 // the annual stage plan is not a project of its own: internal products already carry its stages
 const allProjects=()=>S.products.map(normProj);
 const openAttr=P=>isInternal(P.p)?`data-prod="${esc(P.p.id)}"`:`data-proj="${esc(P.p.id)}"`;
-const pcolOrder=P=>(P.state.k==='over'||P.state.k==='blocked'?0:1);
+const pcolOrder=P=>(P.state.k==='over'||P.state.k==='blocked'?0:P.paused?2:1);
 const sortProj=list=>list.slice().sort((a,b)=>(a.closed-b.closed)||(pcolOrder(a)-pcolOrder(b))||(a.due-b.due));
 
 /* ---------- date timeline shared by the overview and type tabs ---------- */
-function dateGantt(list,labelHead){
-  if(!list.length)return '<div class="empty" style="margin:12px">沒有符合的專案。</div>';
+/* zoom = pixels per day. Ctrl/⌘ + wheel anywhere on the chart, plain wheel over the date ruler, or the −/＋ buttons.
+   The ruler has two rows: a coarse one (month or year) above a fine one (day, week, month or quarter). */
+const ZOOMS=[0.8,1.2,1.8,2.6,3.8,5.5,8,12,18,26,38];
+const ZUNIT=ppd=>ppd>=18?'day':ppd>=5?'week':ppd>=1.6?'month':'q';
+const ZUNIT_L={day:'日',week:'週',month:'月',q:'季'};
+const G={last:{},meta:{}};
+try{S.zoom=JSON.parse(localStorage.getItem('np-zoom')||'{}')||{};}catch(e){S.zoom={};}
+// CJK characters are about one em wide, latin about half
+const textW=s=>[...s].reduce((a,c)=>a+(c.charCodeAt(0)>255?11.5:6.5),0)+10;
+function dateGantt(list,labelHead,key){
+  G.last[key]={list,labelHead};
+  if(!list.length){G.meta[key]=null;return '<div class="empty" style="margin:12px">沒有符合的專案。</div>';}
   const td=today();
   let lo=new Date(Math.min(td,...list.map(P=>P.start))),hi=new Date(Math.max(td,...list.map(P=>P.end)));
-  const weekly=days(lo,hi)<=120;const cols=[];
-  if(weekly){lo=addDays(lo,-((lo.getDay()+6)%7));hi=addDays(hi,7-((hi.getDay()+6)%7));for(let d=new Date(lo);d<hi;d=addDays(d,7))cols.push({d,l:(cols.length===0||d.getDate()<=7&&d.getMonth()===0?`<b>${d.getFullYear()}</b>`:'')+md(d)});}
-  else{lo=new Date(lo.getFullYear(),lo.getMonth(),1);hi=new Date(hi.getFullYear(),hi.getMonth()+1,1);for(let d=new Date(lo);d<hi;d=new Date(d.getFullYear(),d.getMonth()+1,1))cols.push({d,l:(cols.length===0||d.getMonth()===0?`<b>${d.getFullYear()}</b>`:'')+(d.getMonth()+1)+'月'});}
-  const span=days(lo,hi);const pct=d=>days(lo,d)/span*100;
-  const tw=cols.length*(weekly?60:64);
-  const lines=cols.map(c=>`<i style="left:${pct(c.d)}%"></i>`).join('')+(td>=lo&&td<hi?`<i class="today" style="left:${pct(td)}%" title="今天 ${md(td)}"></i>`:'');
-  let h=`<div class="dgw" style="--label:260px;--tw:${tw}px"><div class="dg" style="--tw:${tw}px"><div class="dg-hl">${esc(labelHead)}</div><div class="dg-hd">${cols.map((c,i)=>`<span style="left:${pct(c.d)}%;width:${(i+1<cols.length?pct(cols[i+1].d):100)-pct(c.d)}%">${c.l}</span>`).join('')}</div>`;
+  const auto=days(lo,hi)<=120?60/7:64/30.4;
+  const ppd=S.zoom[key]||auto,unit=ZUNIT(ppd);
+  lo=new Date(lo.getFullYear(),lo.getMonth(),1);hi=new Date(hi.getFullYear(),hi.getMonth()+1,1);
+  if(unit==='q'){lo=new Date(lo.getFullYear(),Math.floor(lo.getMonth()/3)*3,1);hi=new Date(hi.getFullYear(),Math.ceil(hi.getMonth()/3)*3,1);}
+  const span=days(lo,hi),pct=d=>days(lo,d)/span*100,tw=Math.round(span*ppd);
+  G.meta[key]={lo,span,ppd,auto,unit};
+  const nextM=(d,n=1)=>new Date(d.getFullYear(),d.getMonth()+n,1);
+  const bot=[],top=[];
+  if(unit==='day')for(let d=new Date(lo);d<hi;d=addDays(d,1))bot.push({d,l:d.getDate()===1?`<b>${md(d)}</b>`:d.getDate(),we:!isWork(d)});
+  else if(unit==='week')for(let d=addDays(lo,(8-lo.getDay())%7);d<hi;d=addDays(d,7))bot.push({d,l:md(d)});
+  else if(unit==='month')for(let d=new Date(lo);d<hi;d=nextM(d))bot.push({d,l:(d.getMonth()+1)+'月'});
+  else for(let d=new Date(lo);d<hi;d=nextM(d,3))bot.push({d,l:'Q'+(d.getMonth()/3+1)});
+  if(unit==='day'||unit==='week')for(let d=new Date(lo);d<hi;d=nextM(d))top.push({d,l:`${d.getFullYear()} 年 ${d.getMonth()+1} 月`});
+  else for(let y=lo.getFullYear();y<hi.getFullYear()||(y===hi.getFullYear()&&hi.getMonth()>0);y++){const d=new Date(Math.max(lo,new Date(y,0,1)));if(d<hi)top.push({d,l:y+' 年'});}
+  const pos=(a,i)=>{const x=pct(a[i].d),y=i+1<a.length?pct(a[i+1].d):100;return `left:${x}%;width:${y-x}%`;};
+  const lines=bot.map((c,i)=>c.we?`<i class="we" style="${pos(bot,i)}"></i>`:`<i style="left:${pct(c.d)}%"></i>`).join('')+(td>=lo&&td<hi?`<i class="today" style="left:${pct(td)}%" title="今天 ${md(td)}"></i>`:'');
+  let h=`<div class="dgw" style="--label:260px;--tw:${tw}px"><div class="dg" style="--tw:${tw}px"><div class="dg-hl">${esc(labelHead)}</div>
+    <div class="dg-hd" title="在日期列上滾動滑鼠滾輪可放大縮小"><div class="top">${top.map((c,i)=>`<span style="${pos(top,i)}">${c.l}</span>`).join('')}</div><div class="bot ${unit}">${bot.map((c,i)=>`<span class="${c.we?'we':''}" style="${pos(bot,i)}">${c.l}</span>`).join('')}</div></div>`;
   list.forEach(P=>{
-    const oa=openAttr(P);
-    h+=`<div class="dg-lab"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">${typeBadge(P.type)}<button class="linkbtn" ${oa} style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(P.name)}</button></div><div class="sub">${P.p.client?esc(P.p.client)+' · ':''}${P.cur&&!P.p.dropped?'目前：'+esc(P.cur.n):esc(P.state.l)} · ${md(P.end)} 完成</div></div><div class="dg-tr">`+
-      P.stages.map(x=>{const a=pct(x.s),b=pct(addDays(x.e,1));const cls=x.late?'s-late':x.v?'s-'+x.v:'';
-        return `<button class="dg-seg ${cls}" ${oa} style="left:${a}%;width:calc(${b-a}% - 1px)" title="${esc(P.name)}｜${esc(x.n)}｜${ymd(x.s)}–${ymd(x.e)}｜${x.late?'逾期':CELL_L[x.v]}">${esc(x.n)}</button>`;}).join('')+'</div>';
+    const oa=openAttr(P),fz=frozen(P.p);
+    h+=`<div class="dg-lab ${frozenCls(P.p)}"><div class="row" style="gap:6px;flex-wrap:nowrap;min-width:0">${typeBadge(P.type)}<button class="linkbtn" ${oa} style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(P.name)}</button></div><div class="sub">${P.p.client?esc(P.p.client)+' · ':''}${P.cur&&!fz?'目前：'+esc(P.cur.n):esc(P.state.l)} · ${md(P.end)} 完成</div></div><div class="dg-tr ${frozenCls(P.p)}">`+
+      P.stages.map((x,i)=>{const a=pct(x.s),b=pct(addDays(x.e,1));const cls=x.late?'s-late':x.v?'s-'+x.v:'';
+        // too narrow for the name: show the stage number; the tooltip always has the full text
+        const w=(days(x.s,x.e)+1)*ppd,txt=w>=textW(x.n)?esc(x.n):w>=16?String(i+1):'';
+        const tip=`${esc(P.name)}|${i+1}. ${esc(x.n)}|${ymd(x.s)} – ${ymd(x.e)}（${countWork(x.s,x.e)} 個工作天）|${P.paused?'暫停中':x.late?'逾期 '+days(x.e,td)+' 天':CELL_L[x.v]}`;
+        return `<button class="dg-seg ${cls}" ${oa} style="left:${a}%;width:calc(${b-a}% - 1px)" data-tip="${tip}" aria-label="${esc(P.name)} ${esc(x.n)} ${ymd(x.s)}–${ymd(x.e)}">${txt}</button>`;}).join('')+'</div>';
   });
   return h+`</div><div class="dg-lines" style="--label:260px">${lines}</div></div>`;
 }
-const dgLegend=()=>[['','未開始'],['s-active','進行中'],['s-done','完成'],['s-issue','有問題'],['s-late','逾期']].map(([c,l])=>`<span class="lg-seg"><i class="dg-seg ${c}"></i>${l}</span>`).join('')+'<span class="lg-seg"><i style="width:2px;background:var(--danger)"></i>今天</span>';
+const dgLegend=()=>[['','未開始'],['s-active','進行中'],['s-done','完成'],['s-issue','有問題'],['s-late','逾期']].map(([c,l])=>`<span class="lg-seg"><i class="dg-seg ${c}"></i>${l}</span>`).join('')+'<span class="lg-seg"><i class="dg-seg" style="background:repeating-linear-gradient(135deg,var(--surface) 0 3px,var(--line) 3px 5px)"></i>暫停</span><span class="lg-seg"><i style="width:2px;background:var(--danger)"></i>今天</span>';
+function zoomBar(key){
+  const el=document.querySelector(`.zoom[data-zkey="${key}"]`);const m=G.meta[key];if(!el)return;if(!m){el.innerHTML='';return;}
+  el.innerHTML=`<span class="vsw" role="group" aria-label="時程圖縮放"><button data-zoom="-1" aria-label="縮小（看更長的時間）" ${m.ppd<=ZOOMS[0]?'disabled':''}>−</button><span class="lv" aria-live="polite">${ZUNIT_L[m.unit]}</span><button data-zoom="1" aria-label="放大（看更細的日期）" ${m.ppd>=ZOOMS[ZOOMS.length-1]?'disabled':''}>＋</button></span>${S.zoom[key]?'<button class="linkbtn sub" data-zoom="0">還原</button>':''}<span class="sub">Ctrl＋滾輪縮放</span>`;
+}
+const GANTT_EL={all:'allGantt',ty:'tyGantt'};
+// step the zoom and keep the date under the pointer (or the middle of the view) in place
+function zoomGantt(key,dir,clientX){
+  const m=G.meta[key],g=$('#'+GANTT_EL[key]),last=G.last[key];if(!m||!g||!last)return;
+  let next=null;
+  if(dir){const i=ZOOMS.reduce((b,z,j)=>Math.abs(z-m.ppd)<Math.abs(ZOOMS[b]-m.ppd)?j:b,0);const j=Math.max(0,Math.min(ZOOMS.length-1,i+dir));if(j===i)return;next=ZOOMS[j];}
+  const hd=g.querySelector('.dg-hd');const r=hd.getBoundingClientRect(),gr=g.getBoundingClientRect();
+  const x=clientX!=null?clientX:gr.left+260+(gr.width-260)/2;
+  const at=m.lo.getTime()+Math.max(0,Math.min(1,(x-r.left)/r.width))*m.span*DAY;
+  if(next)S.zoom[key]=next;else delete S.zoom[key];
+  try{localStorage.setItem('np-zoom',JSON.stringify(S.zoom));}catch(e){}
+  g.innerHTML=dateGantt(last.list,last.labelHead,key);zoomBar(key);
+  const m2=G.meta[key],hd2=g.querySelector('.dg-hd');if(!m2||!hd2)return;
+  const r2=hd2.getBoundingClientRect();g.scrollLeft+=r2.left+(at-m2.lo.getTime())/(m2.span*DAY)*r2.width-x;
+}
+let zAcc=0,zKey=null;
+document.addEventListener('wheel',e=>{
+  const g=e.target.closest('.gscroll[data-zkey]');if(!g||!G.meta[g.dataset.zkey])return;
+  if(!(e.ctrlKey||e.metaKey||e.target.closest('.dg-hd')))return;
+  if(Math.abs(e.deltaY)<Math.abs(e.deltaX))return;
+  e.preventDefault();
+  if(zKey!==g.dataset.zkey){zKey=g.dataset.zkey;zAcc=0;}
+  zAcc+=e.deltaMode===1?e.deltaY*33:e.deltaY;
+  if(Math.abs(zAcc)<50)return;
+  const dir=zAcc<0?1:-1;zAcc=0;zoomGantt(zKey,dir,e.clientX);
+},{passive:false});
+// fast tooltip for timeline bars
+const tipEl=document.createElement('div');tipEl.className='dgtip';tipEl.hidden=true;document.body.appendChild(tipEl);
+document.addEventListener('mouseover',e=>{const s=e.target.closest('.dg-seg[data-tip]');if(!s){tipEl.hidden=true;return;}
+  const [a,...rest]=s.dataset.tip.split('|');tipEl.innerHTML=`<b>${esc(a)}</b>${rest.map(esc).join('<br>')}`;tipEl.hidden=false;});
+document.addEventListener('mousemove',e=>{if(tipEl.hidden)return;const w=tipEl.offsetWidth,h=tipEl.offsetHeight;
+  tipEl.style.left=Math.min(e.clientX+14,innerWidth-w-8)+'px';tipEl.style.top=(e.clientY+h+24>innerHeight?e.clientY-h-12:e.clientY+16)+'px';});
+addEventListener('scroll',()=>{tipEl.hidden=true;},{passive:true});
 
 /* per-product schedule: p.sched[taskId]={start,end} overrides the annual stage dates */
 const prodCols=()=>sorted().filter(t=>t.stage>=3);
 function pSched(p,t){const s=p.sched&&p.sched[t.id];return s&&s.start&&s.end?{start:s.start,end:s.end,custom:true}:{start:t.start,end:t.end,custom:false};}
 const pStart=(p,t)=>som(pSched(p,t).start);
 const pEnd=(p,t)=>{const s=pSched(p,t);return s.custom?eom(s.end):tEnd(t);};
-const pLate=(p,t)=>{const v=(p.cells||{})[t.id];return !p.dropped&&v!=='done'&&v!=='skip'&&today()>pEnd(p,t);};
+const pLate=(p,t)=>{const v=(p.cells||{})[t.id];return !frozen(p)&&v!=='done'&&v!=='skip'&&today()>pEnd(p,t);};
 function mRange(a,b){const A=ym(a),B=ym(b);if(a===b)return A.y+'/'+A.m;return A.y===B.y?`${A.y}/${A.m}–${B.m}`:`${A.y}/${A.m}–${B.y}/${B.m}`;}
 function addMonths(s,n){const {y,m}=ym(s);const d=new Date(y,m-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
 
-/* ---------- reminder engine (same rules the daily email uses) ---------- */
+/* ---------- reminder engine: remind.js, the same file the daily email function runs ---------- */
 function reminders(){
-  const set=settings(),td=today(),out={};
-  const mem=memberList();const byDept=l=>mem.filter(m=>matchL(m,l));
-  const pms=byDept('產品PM'),boss=byDept('老闆');
-  const resp=t=>t.lead&&S.people[t.lead]?[person(t.lead)]:mem.filter(m=>t.owners.some(l=>matchL(m,l)));
-  const add=(list,t,txt,kind)=>list.forEach(m=>{(out[m.id]??={m,items:[]}).items.push({t,txt,kind});});
-  for(const t of sorted()){
-    if(t.locked)continue;
-    if(t.review){const w=t.reviewAt?workdays(t.reviewAt,td):0;if(w>=set.decisionDays)add(boss,t,`已等待你決策 ${w} 個工作天（時限 ${set.decisionDays} 天）`,'over');continue;}
-    const r=resp(t);
-    if(t.blocked&&LABELS.includes(t.blocked.waitingOn))add(byDept(t.blocked.waitingOn),t,`有人在等你：${t.blocked.reason}`,'block');
-    if(prog(t)===100)continue;
-    const d=days(td,tEnd(t));
-    if(d>=0&&set.offsets.includes(d)){add(r,t,d===0?'今天截止':`${d} 天後截止（${md(tEnd(t))}）`,'due');if(set.ccPM&&d<=3)add(pms.filter(p=>!r.some(x=>x.id===p.id)),t,`副本：${d===0?'今天':d+' 天後'}截止，主責 ${leadTxt(t)}`,'cc');}
-    if(d<0&&set.overdueDaily){add(r,t,`已逾期 ${-d} 天`,'over');if(-d>=set.escalateDays)add(boss.filter(b=>!r.some(x=>x.id===b.id)),t,`逾期 ${-d} 天，主責 ${leadTxt(t)}`,'over');}
-    if(td>=tStart(t))t.checklist.forEach((c,i)=>{if(c.done||!c.due)return;const dd=days(td,pd(c.due));if(dd<0)add(r,t,`檢查項目「${c.t}」已逾期 ${-dd} 天`,'over');else if(set.offsets.includes(dd))add(r,t,`檢查項目「${c.t}」${dd===0?'今天':dd+' 天後'}到期`,'due');});
-  }
-  return Object.values(out);
+  if(!window.NP_REMIND)return [];
+  try{return NP_REMIND.build({tasks:S.tasks,products:S.products,people:S.people,claims:S.claims,settings:S.settings},iso(today()));}catch(e){console.error(e);return [];}
 }
 
 /* ---------- render: hero ---------- */
@@ -291,7 +342,7 @@ const weekEnd=()=>{const td=today();const we=new Date(td);we.setDate(td.getDate(
 // stages of my dated projects that run this week or are already late
 function myStageTodos(){
   const we=weekEnd();const out=[];
-  myProjects().filter(P=>!P.closed).forEach(P=>P.stages.forEach(x=>{if(x.v==='done')return;if(x.s<=we&&(x.late||x.e>=today()))out.push({P,x});}));
+  myProjects().filter(P=>!P.closed&&!P.paused).forEach(P=>P.stages.forEach(x=>{if(x.v==='done')return;if(x.s<=we&&(x.late||x.e>=today()))out.push({P,x});}));
   return out.sort((a,b)=>(b.x.late-a.x.late)||(a.x.e-b.x.e));
 }
 // things waiting on me: boss decisions, blocks aimed at my department, finished checklists, my projects with a problem
@@ -304,7 +355,7 @@ function needsMe(){
   if(m)dec=dec.concat(ts.filter(t=>t.blocked&&!t.locked&&matchL(m,t.blocked.waitingOn)).map(t=>({t,txt:`${nm(t.blocked.by)} 在等你：${t.blocked.reason}`,blk:true})));
   if(m)dec=dec.concat(mine.filter(t=>status(t).k==='done').map(t=>({t,txt:'檢查清單已全部完成，可以提交審核'})));
   if(m&&!isBoss())dec=dec.concat(mine.filter(t=>t.review).map(t=>({t,txt:`已提交，${status(t).l}`})));
-  myProjects().filter(P=>!P.closed&&myRole(P.p)==='主責').forEach(P=>P.stages.filter(x=>x.v==='issue').forEach(x=>dec.push({P,x,txt:`階段「${x.n}」標記為有問題`,blk:true})));
+  myProjects().filter(P=>!P.closed&&!P.paused&&myRole(P.p)==='主責').forEach(P=>P.stages.filter(x=>x.v==='issue').forEach(x=>dec.push({P,x,txt:`階段「${x.n}」標記為有問題`,blk:true})));
   return dec;
 }
 function renderBench(){
@@ -325,7 +376,7 @@ function renderBench(){
   const projTodo=ptodo.map(({P,x})=>`<div class="todo ${x.late?'over':x.v==='issue'?'blocked':''}">
       <div class="meta"><span>${typeBadge(P.type)} ${esc(P.name)}</span>${x.late?`<span class="pill p-over">逾期 ${days(x.e,td)} 天</span>`:`<span class="num">截止 ${md(x.e)}</span>`}</div>
       <button class="ttl" ${openAttr(P)}>${esc(x.n)}</button>
-      <div class="row"><button class="cell ${x.v}" style="width:auto" data-pcell="${esc(P.p.id)}" data-k="${esc(x.k)}" ${ed&&!P.p.dropped?'':'disabled'} aria-label="${esc(x.n)} 狀態：${CELL_L[x.v]}，點擊切換">${CELL_L[x.v]}</button><span class="sub">${md(x.s)}–${md(x.e)} · 點狀態可切換</span></div>
+      <div class="row"><button class="cell ${x.v}" style="width:auto" data-pcell="${esc(P.p.id)}" data-k="${esc(x.k)}" ${ed&&!frozen(P.p)?'':'disabled'} aria-label="${esc(x.n)} 狀態：${CELL_L[x.v]}，點擊切換">${CELL_L[x.v]}</button><span class="sub">${md(x.s)}–${md(x.e)} · 點狀態可切換</span></div>
     </div>`).join('');
   $('#wk').innerHTML=(act.length||ptodo.length)?projTodo+act.map(t=>{
     const st=status(t);const left=days(td,tEnd(t));
@@ -354,12 +405,12 @@ function renderBench(){
 function taskRow(t){const p=prog(t);return `<div class="row-task"><div class="top-line"><button class="linkbtn" data-open="${t.id}">${esc(t.sub)}</button>${pill(status(t))}</div><div class="sub">${esc(STAGES[t.stage])} · 主責 ${esc(leadTxt(t))} · ${t.start.replace('-','/')} – ${t.end.replace('-','/')}</div><div class="bar"><i style="width:${p}%"></i></div></div>`;}
 /* ---------- render: my projects (home) ---------- */
 function projCard(P){
-  const cls=P.state.k==='over'?'over':P.state.k==='blocked'?'blocked':'';const pc=P.total?Math.round(P.done/P.total*100):0;
-  const role=myRole(P.p),cur=P.cur&&!P.p.dropped?P.cur:null;
+  const cls=P.paused?'paused':P.state.k==='over'?'over':P.state.k==='blocked'?'blocked':'';const pc=P.total?Math.round(P.done/P.total*100):0;
+  const role=myRole(P.p),cur=P.cur&&!frozen(P.p)?P.cur:null;
   return `<button class="pcard ${cls}" ${openAttr(P)}>
     <div class="hd">${typeBadge(P.type)}${pill(P.state)}</div>
     <div class="nm">${esc(P.name)}</div>
-    <div class="now">${cur?`目前：<b>${esc(cur.n)}</b>`:esc(P.state.l)}${P.p.client?' · '+esc(P.p.client):''}</div>
+    <div class="now">${cur?`目前：<b>${esc(cur.n)}</b>`:P.paused?`暫停中${pausedSince(P.p)?'，自 '+md(pausedSince(P.p)):''}${P.p.paused.reason?'：'+esc(P.p.paused.reason):''}`:esc(P.state.l)}${P.p.client?' · '+esc(P.p.client):''}</div>
     <div class="bar"><i style="width:${pc}%"></i></div>
     <div class="ft"><span>${role?esc(role)+' · ':''}${P.done}/${P.total} 階段</span>${cur?`<span>階段截止 <span class="due ${cur.late?'late':''}">${md(cur.e)}</span></span>`:P.p.due?`<span>期限 <span class="due">${md(pd(P.p.due))}</span></span>`:''}</div>
   </button>`;
@@ -384,7 +435,7 @@ function renderMine(){
   const tasks=m?sorted().filter(t=>!t.locked&&inScope(t,'mine')):[];
   const curTasks=tasks.filter(t=>td>=tStart(t)||days(td,tStart(t))<=31);
   const risk=open.filter(P=>P.state.k==='over'||P.state.k==='blocked').length+tasks.filter(t=>status(t).over||t.blocked).length;
-  const soon=open.reduce((a,P)=>a+P.stages.filter(x=>x.v!=='done'&&x.e>=td&&days(td,x.e)<=7).length,0)+tasks.filter(t=>prog(t)<100&&tEnd(t)>=td&&days(td,tEnd(t))<=7).length;
+  const soon=open.filter(P=>!P.paused).reduce((a,P)=>a+P.stages.filter(x=>x.v!=='done'&&x.e>=td&&days(td,x.e)<=7).length,0)+tasks.filter(t=>prog(t)<100&&tEnd(t)>=td&&days(td,tEnd(t))<=7).length;
   const dec=needsMe().length;
   S.mineAlert=risk+dec;
   $('#mStats').innerHTML=`
@@ -488,8 +539,8 @@ function renderProducts(){
   else{
     h=`<div class="pscroll"><table class="pm"><thead><tr><th scope="col">品項</th>${cols.map(t=>`<th scope="col">${esc(t.sub.replace(/（.*?）/g,''))}</th>`).join('')}</tr></thead><tbody>`+
     ps.map(p=>{const cells=p.cells||{};const done=cols.filter(t=>cells[t.id]==='done').length,need=cols.filter(t=>cells[t.id]!=='skip').length;
-      return `<tr class="${p.dropped?'dropped':''}"><td><button class="linkbtn" data-prod="${p.id}" aria-label="${esc(p.name)} 時程">${esc(p.name)}</button><div class="sub">${p.dropped?'停止開發':`完成 ${done}/${need}`}${mg?` · <button class="linkbtn sub" style="font-weight:500" data-drop="${p.id}">${p.dropped?'恢復開發':'停止開發'}</button>`:''}</div></td>`+
-      cols.map(t=>{const v=cells[t.id]||'';const sc=pSched(p,t),late=pLate(p,t);return `<td><button class="cell ${v}" data-cell="${p.id}" data-t="${t.id}" ${ed&&!p.dropped?'':'disabled'} aria-label="${esc(p.name)} ${esc(t.sub)}：${CELL_L[v]}">${CELL_L[v]}</button><div class="cd${sc.custom?' custom':''}${late?' late':''}">${esc(mRange(sc.start,sc.end))}${late?' · 逾期':''}</div></td>`;}).join('')+'</tr>';}).join('')+
+      return `<tr class="${frozenCls(p)}"><td><button class="linkbtn" data-prod="${p.id}" aria-label="${esc(p.name)} 時程">${esc(p.name)}</button><div class="sub">${p.dropped?'停止開發':p.paused?'<span class="pill p-paused">已暫停</span>':`完成 ${done}/${need}`}${mg&&!p.paused?` · <button class="linkbtn sub" style="font-weight:500" data-drop="${p.id}">${p.dropped?'恢復開發':'停止開發'}</button>`:''}</div></td>`+
+      cols.map(t=>{const v=cells[t.id]||'';const sc=pSched(p,t),late=pLate(p,t);return `<td><button class="cell ${v}" data-cell="${p.id}" data-t="${t.id}" ${ed&&!frozen(p)?'':'disabled'} aria-label="${esc(p.name)} ${esc(t.sub)}：${CELL_L[v]}">${CELL_L[v]}</button><div class="cd${sc.custom?' custom':''}${late?' late':''}">${esc(mRange(sc.start,sc.end))}${late?' · 逾期':''}</div></td>`;}).join('')+'</tr>';}).join('')+
     '</tbody></table></div>';
   }
   if(ed)h+=`<div class="addrow"><label for="newProd" class="vh">新品名稱</label><input type="text" id="newProd" placeholder="新品名稱，例如：六角黃銅鋼筆 新色"><button class="btn primary sm" data-act="addProd">加入新品</button></div>`;
@@ -499,9 +550,9 @@ function renderProducts(){
 /* ---------- render: all-projects tab ---------- */
 function projRow(P){
   const pc=P.total?Math.round(P.done/P.total*100):0;
-  return `<tr class="${P.p.dropped?'dropped':''}"><td><button class="linkbtn" ${openAttr(P)}>${esc(P.name)}</button>${P.p.client?`<div class="sub">${esc(P.p.client)}</div>`:''}</td>
+  return `<tr class="${frozenCls(P.p)}"><td><button class="linkbtn" ${openAttr(P)}>${esc(P.name)}</button>${P.p.client?`<div class="sub">${esc(P.p.client)}</div>`:''}</td>
     <td>${typeBadge(P.type)}</td><td>${esc(P.p.lead?pname(P.p.lead):'未指定')}</td>
-    <td>${P.cur&&!P.p.dropped?esc(P.cur.n)+`<div class="sub">${md(P.cur.s)}–${md(P.cur.e)}</div>`:'—'}</td>
+    <td>${P.cur&&!frozen(P.p)?esc(P.cur.n)+`<div class="sub">${md(P.cur.s)}–${md(P.cur.e)}</div>`:'—'}</td>
     <td><div class="row" style="flex-wrap:nowrap"><div class="bar"><i style="width:${pc}%"></i></div><span class="num sub">${P.done}/${P.total}</span></div></td>
     <td class="num">${ymd(P.start)} – ${ymd(P.end)}</td><td>${pill(P.state)}</td></tr>`;
 }
@@ -559,7 +610,7 @@ function renderAll(){
   $('#allFilter').innerHTML='<span>類型</span>'+[['','全部']].concat(TYPE_KEYS.map(k=>[k,PTYPES[k].l])).map(([k,l])=>`<button class="chip" aria-pressed="${S.allType===k}" data-tfilter="${k}">${l}</button>`).join('');
   $('#allClosed').checked=S.showClosed;$('#allLegend').innerHTML=dgLegend();applyPview('all');
   const shown=sortProj(list.filter(P=>(!S.allType||P.type===S.allType)&&(S.showClosed||!P.closed)));
-  $('#allGantt').innerHTML=dateGantt(shown,'專案');
+  $('#allGantt').innerHTML=dateGantt(shown,'專案','all');zoomBar('all');
   $('#allList').innerHTML=projTable(shown);
   $('#allBanner').innerHTML=list.length?'':'<div class="banner">還沒有任何專案。用下方表單新增第一個專案。</div>';
   syncForm('af',$('#afType').value);
@@ -574,13 +625,13 @@ function renderType(ty){
   $('#tyClosed').checked=S.showClosed;$('#tyLegend').innerHTML=dgLegend();applyPview('ty');
   const shown=sortProj(list.filter(P=>S.showClosed||!P.closed));
   $('#tyBanner').innerHTML=list.length?'':`<div class="banner">還沒有${T.l}。${canAct()?'用下方表單建立，時程會依範本自動排好。':'登入並綁定人員名冊後即可建立專案。'}</div>`;
-  $('#tyGantt').innerHTML=dateGantt(shown,'專案 / 客戶');
+  $('#tyGantt').innerHTML=dateGantt(shown,'專案 / 客戶','ty');zoomBar('ty');
   // stage list per project: each project keeps its own stages, so they flow in a row instead of fixed columns
   const ed=canAct();
   $('#tyList').innerHTML=shown.length?`<table class="pm"><thead><tr><th scope="col">專案</th><th scope="col" style="text-align:left">階段</th><th scope="col">狀態</th></tr></thead><tbody>`+shown.map(P=>{const p=P.p,kl=kindL(p);
-    return `<tr class="${p.dropped?'dropped':''}"><td><button class="linkbtn" data-proj="${esc(p.id)}">${esc(p.name)}</button><div class="sub">${kl?esc(kl)+' · ':''}${esc(p.client||'')}${p.client?' · ':''}主責 ${esc(p.lead?pname(p.lead):'未指定')}${p.due?' · 期限 '+md(pd(p.due)):''}</div></td>
+    return `<tr class="${frozenCls(p)}"><td><button class="linkbtn" data-proj="${esc(p.id)}">${esc(p.name)}</button><div class="sub">${kl?esc(kl)+' · ':''}${esc(p.client||'')}${p.client?' · ':''}主責 ${esc(p.lead?pname(p.lead):'未指定')}${p.due?' · 期限 '+md(pd(p.due)):''}</div></td>
       <td style="text-align:left"><div class="stg-flow">${(p.stages||[]).map(x=>{const v=x.v||'',N=P.stages.find(y=>y.k===x.k),late=!!N&&N.late;
-        return `<div><button class="cell ${v}" data-pcell="${esc(p.id)}" data-k="${esc(x.k)}" ${ed&&!p.dropped?'':'disabled'} aria-label="${esc(p.name)} ${esc(x.n)}：${CELL_L[v]}">${esc(x.n)}</button><div class="cd${late?' late':''}">${CELL_L[v]}${v==='skip'?'':' · '+md(pd(x.start))+'–'+md(pd(x.end))}${late?' · 逾期':''}</div></div>`;}).join('')}</div></td>
+        return `<div><button class="cell ${v}" data-pcell="${esc(p.id)}" data-k="${esc(x.k)}" ${ed&&!frozen(p)?'':'disabled'} aria-label="${esc(p.name)} ${esc(x.n)}：${CELL_L[v]}">${esc(x.n)}</button><div class="cd${late?' late':''}">${CELL_L[v]}${v==='skip'?'':' · '+md(pd(x.start))+'–'+md(pd(x.end))}${late?' · 逾期':''}</div></div>`;}).join('')}</div></td>
       <td>${pill(P.state)}</td></tr>`;}).join('')+'</tbody></table>':'';
   $('#tyList').hidden=!shown.length;
   syncForm('tf',ty);
@@ -610,19 +661,22 @@ function setTab(t,scroll){
 
 /* ---------- render: edit history (admins) ---------- */
 const COL_L={tasks:'年度階段任務',products:'專案',notes:'留言',files:'檔案',people:'人員名冊',settings:'提醒規則'};
-const FIELD_L={start:'開始',end:'結束',due:'期限',client:'客戶／對象',lead:'主責人',members:'參與成員',dropped:'停止',locked:'定案鎖定',review:'提交審核',blocked:'卡住',changeRequest:'變更申請',name:'名稱',dept:'部門',email:'Email',pm:'產品PM',sched:'個別時程',kind:'專案性質',type:'類型',owners:'負責單位',sub:'名稱',stage:'階段',offsets:'截止前提醒',ccPM:'副本給產品PM',overdueDaily:'逾期每日提醒',escalateDays:'逾期升級天數',decisionDays:'決策時限',weeklyDigest:'每週摘要'};
+const FIELD_L={start:'開始',end:'結束',due:'期限',client:'客戶／對象',lead:'主責人',members:'參與成員',dropped:'停止',locked:'定案鎖定',review:'提交審核',blocked:'卡住',changeRequest:'變更申請',name:'名稱',dept:'部門',email:'Email',pm:'產品PM',sched:'個別時程',kind:'專案性質',type:'類型',owners:'負責單位',sub:'名稱',stage:'階段',offsets:'截止前提醒',ccPM:'副本給產品PM',overdueDaily:'逾期每日提醒',escalateDays:'逾期升級天數',decisionDays:'決策時限',weeklyDigest:'每週摘要',paused:'暫停',emailMode:'Email 寄送模式',testTo:'測試信箱'};
 async function loadHist(){
   if(!S.auditApi||!S.isAdmin)return;S.histLoading=true;renderHistory();
   try{S.hist=await S.auditApi.list(500);}catch(e){console.error(e);S.hist=S.hist||[];toast('讀取編輯紀錄失敗，請稍後再試。');}
   S.histLoading=false;renderHistory();
 }
 function fv(k,v){
+  if(k==='paused'&&!v)return '進行中';
   if(v==null||v==='')return '空白';
   if(k==='lead')return pname(v);
   if(k==='members')return (v||[]).map(pname).join('、')||'無';
   if(typeof v==='boolean')return v?'是':'否';
   if(k==='blocked')return `等${v.waitingOn}：${v.reason}`;
   if(k==='changeRequest')return v.reason||'有';
+  if(k==='paused')return '暫停中'+(v.reason?'（'+v.reason+'）':'');
+  if(k==='emailMode')return MAIL_L[v]||v;
   if(k==='sched')return Object.keys(v).length+' 個階段自訂';
   if(k==='due'||k==='start'||k==='end')return String(v).replace(/-/g,'/');
   if(Array.isArray(v))return v.join('、');
@@ -727,7 +781,8 @@ function renderRemind(){
   const rs=reminders();
   $('#previewTitle').textContent=`今天（${md(today())}）會寄出的提醒`;
   if(!memberList().length)$('#remPreview').innerHTML='<div class="empty">還沒有人員名冊，提醒不會寄給任何人。</div>';
-  else $('#remPreview').innerHTML=rs.length?rs.map(r=>`<div class="mail"><div class="to"><b>${esc(r.m.name)}（${esc(r.m.dept)}${r.m.pm?'・產品PM':''}）</b><span class="sub">${r.m.email?esc(r.m.email):'<span style="color:var(--danger)">未填 Email，無法寄送</span>'}</span></div><ul>${r.items.map(i=>`<li class="${i.kind==='over'?'over':''}">${esc(i.t.sub)}：${esc(i.txt)}</li>`).join('')}</ul></div>`).join(''):'<div class="empty">依目前規則，今天沒有需要寄出的提醒。</div>';
+  else $('#remPreview').innerHTML=rs.length?rs.map(r=>`<div class="mail"><div class="to"><b>${esc(r.m.name)}（${esc(r.m.dept)}${r.m.pm?'・產品PM':''}）</b><span class="sub">${r.m.email?esc(r.m.email):'<span style="color:var(--danger)">未填 Email，無法寄送</span>'}</span></div><ul>${r.items.map(i=>`<li class="${i.kind==='over'?'over':''}">${esc(i.label)}：${esc(i.txt)}</li>`).join('')}</ul></div>`).join(''):'<div class="empty">依目前規則，今天沒有需要寄出的提醒。</div>';
+  renderMailMode();
   // people roster
   const mem=memberList();
   const adm=S.isAdmin&&live();
@@ -747,11 +802,59 @@ function renderRemind(){
   $('#remLog').innerHTML=lg.length?lg.map(l=>`<div class="ms"><span class="d">${esc(l.id.slice(5).replace('-','/'))}</span><span>${esc(l.summary||'')}</span><span class="sub r">${l.sent||0} 封</span></div>`).join(''):'<div class="empty">還沒有寄出紀錄。排程開始後，每天的寄送摘要會出現在這裡。</div>';
 }
 
+/* ---------- email sending switch (admins): off → test (everything to one inbox) → live ---------- */
+const MAIL_L={off:'關閉',test:'測試',live:'正式寄送'};
+function renderMailMode(){
+  const el=$('#mailMode');if(!el)return;
+  const set=settings(),mode=set.emailMode||'off',adm=S.isAdmin&&live(),to=set.testTo||S.myEmail||'管理者信箱';
+  const desc={off:'目前不寄任何 Email。',test:`每天早上 8:45 把所有人的提醒合併成一封，只寄到 ${to}，其他同事不會收到。確認內容沒問題後再改成「正式寄送」。`,live:'每天早上 8:45 寄給每一位收件人自己的提醒。'}[mode];
+  const lastLog=S.logs.slice().sort((a,b)=>String(b.id).localeCompare(String(a.id)))[0];
+  el.innerHTML=`<h3>寄送狀態 <span class="pill ${mode==='live'?'p-done':mode==='test'?'p-review':'p-todo'}">${MAIL_L[mode]}</span></h3>
+    <p class="sub" style="margin:4px 0 0">${esc(desc)}${lastLog?` 最近一次：${esc(String(lastLog.id).slice(5).replace('-','/'))} ${esc(lastLog.summary||'')}`:''}</p>
+    ${adm?`<div class="row" style="margin-top:12px;gap:12px;align-items:center">
+      <span class="vsw" role="group" aria-label="寄送模式">${['off','test','live'].map(k=>`<button data-mailmode="${k}" aria-pressed="${mode===k}">${MAIL_L[k]}</button>`).join('')}</span>
+      <label class="inline" for="testTo">測試信寄到 <input type="email" id="testTo" value="${esc(set.testTo||'')}" placeholder="${esc(S.myEmail||'name@ystudiostyle.com')}" style="width:250px"></label>
+      <button class="btn sm primary" data-act="mailTest" ${S.mailBusy?'disabled':''}>${S.mailBusy?'寄送中…':'現在寄一封測試信'}</button></div>
+      <p class="sub" style="margin:6px 0 0">${S.mailMsg?esc(S.mailMsg):'測試信會把今天所有人的提醒合併寄到上面的信箱，不會寄給其他同事。'}</p>`
+    :'<p class="sub" style="margin:6px 0 0">由管理者切換寄送模式。</p>'}`;
+}
+function saveMailSet(patch){const d={...settings(),...patch};S.settings=d;if(S.setDraft)Object.assign(S.setDraft,patch);render();queue('set',()=>S.db.doc('settings/reminders').set(d));}
+function setMailMode(b){
+  if(!S.isAdmin||!live())return;const k=b.dataset.mailmode;if(k===(settings().emailMode||'off'))return;
+  if(k==='live'&&b.dataset.confirm!=='1'){b.dataset.confirm='1';b.textContent='確定寄給所有人？再按一次';return;}
+  saveMailSet({emailMode:k});S.mailMsg='';toast(k==='live'?'已開始正式寄送，明天 8:45 起寄給每位收件人':k==='test'?'已切到測試模式，明天 8:45 起只寄到測試信箱':'已關閉 Email 提醒');
+}
+async function mailTest(){
+  if(!S.mail){toast('寄信功能尚未設定');return;}
+  S.mailBusy=true;S.mailMsg='';renderMailMode();
+  try{const r=await S.mail.send({test:true,to:settings().testTo||''});
+    S.mailMsg=`已寄出測試信到 ${r.to}：今天共有 ${r.people} 位收件人、${r.items} 則提醒${r.noEmail?`（${r.noEmail} 位沒有填 Email）`:''}。請到信箱查看，若沒看到請檢查垃圾郵件。`;}
+  catch(e){console.error(e);S.mailMsg='寄送失敗：'+(e.message||e)+(/not found|404|Failed to send a request/i.test(e.message||'')?'（後台的寄信功能可能還沒部署完成）':'');}
+  S.mailBusy=false;renderMailMode();
+}
+
 /* ---------- render: drawer ---------- */
+// workdays a paused project has been on hold: from the pause day up to yesterday
+function pausedWork(p){const ps=pausedSince(p);if(!ps)return 0;ps.setHours(0,0,0,0);return Math.max(0,countWork(ps,addDays(today(),-1)));}
+function pauseBox(p){
+  if(p.dropped)return '';const ed=canEditProj(p);
+  if(p.paused){
+    const ps=pausedSince(p),w=pausedWork(p);
+    const btns=!ed?'':!isInternal(p)&&w>0
+      ?`<div class="row"><button class="btn primary sm" data-act="resumeProj" data-shift="${w}">恢復，未完成階段與期限順延 ${w} 個工作天</button><button class="btn sm" data-act="resumeProj" data-shift="0">恢復，時程不變</button></div>`
+      :`<div class="row"><button class="btn primary sm" data-act="resumeProj" data-shift="0">恢復${isInternal(p)?'此品項':'專案'}</button></div>`;
+    return `<div class="box paused"><div><b>⏸ ${isInternal(p)?'此品項':'專案'}暫停中</b>${ps?` · 自 ${ymd(ps)} 起`:''}${w?`，已暫停 ${w} 個工作天`:''}${p.paused.by?` · ${esc(nm(p.paused.by))}`:''}</div>
+      ${p.paused.reason?`<div>原因：${esc(p.paused.reason)}</div>`:''}<div class="sub">暫停期間不能切換狀態，也不算逾期、不寄提醒。</div>${btns}</div>`;
+  }
+  if(!ed||S.form!=='pause')return '';
+  return `<div class="box plain"><b>暫停${isInternal(p)?'此品項':'專案'}</b><label for="pzReason" class="vh">暫停原因</label><input type="text" id="pzReason" placeholder="暫停原因（選填），例如：客戶延後決定">
+    <div class="sub">暫停後會變成灰色凍結：不能切換狀態、不算逾期、不寄提醒。恢復時可以選擇把剩下的時程往後順延。</div>
+    <div class="row"><button class="btn primary sm" data-act="pauseProj">確定暫停</button><button class="btn sm" data-act="form" data-f="">取消</button></div></div>`;
+}
 function renderProdDrawer(){
   const p=S.products.find(x=>x.id===S.openProd);const dw=$('#dw');
   if(!p){dw.innerHTML='';return;}
-  const cols=prodCols(),cells=p.cells||{},mg=isMgr()&&canAct()&&!p.dropped;
+  const cols=prodCols(),cells=p.cells||{},mg=isMgr()&&canAct()&&!frozen(p);
   const nCustom=cols.filter(t=>pSched(p,t).custom).length;
   const rows=cols.map(t=>{const sc=pSched(p,t),v=cells[t.id]||'',late=pLate(p,t);
     return `<tr><th scope="row"><div>${esc(t.sub)}</div><div class="sub">${t.stage}. ${esc(STAGES[t.stage])} · 年度 ${esc(mRange(t.start,t.end))}</div></th>
@@ -766,24 +869,26 @@ function renderProdDrawer(){
      <div class="row"><span class="sub">${nCustom?`${nCustom} 個階段使用自訂時程，其餘沿用年度時程。`:'全部階段沿用年度時程。'}</span></div>
    </div>
    <div class="dw-body">
+     ${pauseBox(p)}
      <table class="ptab"><thead><tr><th scope="col">階段</th><th scope="col">狀態</th>${mg?'<th scope="col">開始</th><th scope="col">結束</th>':'<th scope="col">時程</th>'}</tr></thead><tbody>${rows}</tbody></table>
      ${mg?`<div class="box plain"><b>整批調整</b><div class="row"><label class="inline" for="pShift">未完成的階段全部移動</label><input type="number" id="pShift" value="1" min="-12" max="12" style="width:64px"><span>個月</span><button class="btn sm" data-act="shiftProd">套用到上方</button><button class="btn sm" data-act="resetProd">全部改回年度時程</button></div><div class="sub">調整後按「儲存時程」才會生效。和年度時程相同的階段不會另外儲存，之後年度時程改動時會一起跟著動。</div></div>
      <div class="row"><button class="btn primary" data-act="saveProd">儲存時程</button><button class="btn" data-act="close">取消</button></div>`
-     :p.dropped?'<div class="sub">此品項已停止開發。</div>':'<div class="sub">由產品PM 或老闆調整各品項時程。</div>'}
+     :p.dropped?'<div class="sub">此品項已停止開發。</div>':p.paused?'':'<div class="sub">由產品PM 或老闆調整各品項時程。</div>'}
      ${p.schedAt?`<div class="sub">最後調整：${esc(nm(p.schedBy))} · ${stamp(p.schedAt)}</div>`:''}
+     ${canEditProj(p)&&!frozen(p)&&S.form!=='pause'?'<div class="row"><button class="btn sm" data-act="form" data-f="pause">暫停此品項</button></div>':''}
      ${delBtn(p)}
    </div>`;
 }
 function renderProjDrawer(){
   const p=S.products.find(x=>x.id===S.openProj);const dw=$('#dw');
   if(!p){dw.innerHTML='';return;}
-  const P=normProj(p),a=canAct(),mg=canEditProj(p)&&!p.dropped,mem=memberList(),ip=pType(p)==='project';
+  const P=normProj(p),a=canAct(),mg=canEditProj(p)&&!frozen(p),mem=memberList(),ip=pType(p)==='project';
   const notes=S.notes.filter(n=>n.taskId===p.id).sort((x,y)=>x.at-y.at);
   // editors work on a draft so stages can be added, removed and renamed before saving
   if(mg){if(S.pDraft&&S.pDraft.id===p.id){if(S.pDraft.fresh)delete S.pDraft.fresh;else pullDraft();}else S.pDraft={id:p.id,stages:clone(p.stages||[]),client:p.client||'',due:p.due||'',reason:''};}
   const D=mg?S.pDraft:null;
   const rows=(mg?D.stages:p.stages||[]).map(x=>{const real=(p.stages||[]).find(y=>y.k===x.k),v=real?real.v||'':'',N=P.stages.find(y=>y.k===x.k),late=!!N&&N.late;
-    const cell=real?`<button class="cell ${v}" data-pcell="${esc(p.id)}" data-k="${esc(x.k)}" ${a&&!p.dropped?'':'disabled'} style="width:auto">${CELL_L[v]}</button>${late?' <span class="pill p-over">逾期</span>':''}`:'<span class="sub">儲存後生效</span>';
+    const cell=real?`<button class="cell ${v}" data-pcell="${esc(p.id)}" data-k="${esc(x.k)}" ${a&&!frozen(p)?'':'disabled'} style="width:auto">${CELL_L[v]}</button>${late?' <span class="pill p-over">逾期</span>':''}`:'<span class="sub">儲存後生效</span>';
     return mg?`<tr><td><label for="jn-${esc(x.k)}" class="vh">階段名稱</label><input type="text" id="jn-${esc(x.k)}" value="${esc(x.n)}" style="padding:6px 8px"></td><td>${cell}</td>
       <td><input type="date" id="js-${esc(x.k)}" value="${esc(x.start)}" aria-label="${esc(x.n)} 開始"></td><td><input type="date" id="je-${esc(x.k)}" value="${esc(x.end)}" aria-label="${esc(x.n)} 結束"></td>
       <td><button class="btn sm" data-rmst="${esc(x.k)}" aria-label="移除 ${esc(x.n)}" title="移除這個階段">×</button></td></tr>`
@@ -797,6 +902,7 @@ function renderProjDrawer(){
      <div class="bar"><i style="width:${P.total?Math.round(P.done/P.total*100):0}%"></i></div>
    </div>
    <div class="dw-body">
+     ${pauseBox(p)}
      <dl class="kv">
        <dt>${ip?'通路／對象':'客戶'}</dt><dd>${mg?`<input type="text" id="jClient" value="${esc(D.client)}" aria-label="${ip?'通路／對象':'客戶'}">`:esc(p.client||'—')}</dd>
        <dt>主責人</dt><dd>${mg?`<select id="jLead" data-plead="${esc(p.id)}" aria-label="主責人"><option value="">未指定</option>${mem.map(m=>`<option value="${m.id}" ${m.id===p.lead?'selected':''}>${esc(m.name)}（${esc(m.dept)}）</option>`).join('')}</select>`:esc(p.lead?pname(p.lead):'未指定')}</dd>
@@ -813,8 +919,8 @@ function renderProjDrawer(){
        <div class="row"><button class="btn sm" data-act="refitProj">依期限重新排程</button><span class="sub">從第一個階段開始日到${ip?'完成期限':'客戶交期'}前 ${BUF} 個工作天（緩衝），依目前各階段工作天數等比例重排，週末與國定假日不排。</span></div>
        <label for="jReason" class="vh">調整原因</label><input type="text" id="jReason" value="${esc(D.reason)}" placeholder="調整原因（選填，會留存紀錄）">
        <div class="row"><button class="btn primary" data-act="saveProj">儲存</button><button class="btn" data-act="resetDraft">放棄修改</button></div></div>`
-     :p.dropped?'':'<div class="sub">由產品PM、老闆、專案建立者或主責人調整時程。</div>'}
-     ${canEditProj(p)?`<div class="row"><button class="btn sm" data-act="dropProj">${p.dropped?'恢復此專案':'停止此專案'}</button></div>`:''}
+     :frozen(p)?'':'<div class="sub">由產品PM、老闆、專案建立者或主責人調整時程。</div>'}
+     ${canEditProj(p)?`<div class="row">${!frozen(p)&&S.form!=='pause'?'<button class="btn sm" data-act="form" data-f="pause">暫停專案</button>':''}<button class="btn sm" data-act="dropProj">${p.dropped?'恢復此專案':'停止此專案'}</button></div><div class="sub">暫停：之後還會繼續，先凍結（變灰、不算逾期、不寄提醒）。停止：確定不做了，保留紀錄。</div>`:''}
      ${delBtn(p)}
      <div class="blk"><h4>討論與紀錄</h4>
        <div class="notes">${notes.map(noteHtml).join('')||'<div class="empty">還沒有留言。</div>'}</div>
@@ -933,6 +1039,7 @@ document.addEventListener('change',e=>{
   else if(el.dataset.dueTask){const t=S.tasks.find(x=>x.id===el.dataset.dueTask);const cl=clone(t.checklist);const i=+el.dataset.i;cl[i].due=el.value||null;if(!el.value)delete cl[i].due;patchTask(t,{checklist:cl});}
   else if(el.dataset.pdept)updPerson(el.dataset.pdept,{dept:el.value});
   else if(el.dataset.ppm)updPerson(el.dataset.ppm,{pm:el.checked});
+  else if(el.id==='testTo'){const v=el.value.trim();if(v&&!/@ystudiostyle\.com$/i.test(v)){toast('測試信只能寄到 @ystudiostyle.com 信箱');el.value=settings().testTo||'';return;}saveMailSet({testTo:v});toast('測試信箱已儲存');}
   else if(el.dataset.pemail){updPerson(el.dataset.pemail,{email:el.value.trim()});toast('Email 已儲存');}
   else if(el.dataset.off!==undefined||['s-ccPM','s-over','s-esc','s-dec','s-week'].includes(el.id)){
     const d={...(S.setDraft||settings())};
@@ -949,6 +1056,8 @@ document.addEventListener('input',e=>{
 function updPerson(id,patch){S.people[id]={...S.people[id],...patch};render();queue('pp:'+id,()=>S.db.doc('people/'+id).update(patch));}
 document.addEventListener('click',e=>{
   const nl=e.target.closest('#secNav a');if(nl){const el=document.querySelector(nl.getAttribute('href'));if(el&&el.tagName==='DETAILS')el.open=true;return;}
+  const zb=e.target.closest('[data-zoom]');if(zb){zoomGantt(zb.closest('.zoom').dataset.zkey,+zb.dataset.zoom);return;}
+  const mm=e.target.closest('[data-mailmode]');if(mm){setMailMode(mm);return;}
   const b=e.target.closest('[data-open],[data-prod],[data-proj],[data-tab],[data-tfilter],[data-pcell],[data-view],[data-act],[data-kind],[data-cell],[data-drop],[data-rmp],[data-unbind],[data-rmst],[data-pview]');if(!b)return;
   if(b.dataset.pview){S.pview=b.dataset.pview;try{localStorage.setItem('np-pview',S.pview);}catch(x){}renderTabs();onScroll();return;}
   if(b.dataset.act==='histReload'){loadHist();return;}
@@ -971,7 +1080,17 @@ document.addEventListener('click',e=>{
     case 'close':$('#drawer').close();break;
     case 'import':importTemplate(b);break;
     case 'upload':$('#fileIn').click();break;
-    case 'form':S.form=b.dataset.f||null;renderDrawer();(document.querySelector('#blReason,#crReason,#dReason'))?.focus();break;
+    case 'form':S.form=b.dataset.f||null;renderDrawer();(document.querySelector('#blReason,#crReason,#dReason,#pzReason'))?.focus();break;
+    case 'pauseProj':{const p=S.products.find(x=>x.id===(S.openProj||S.openProd));if(!p||!canEditProj(p))return;const r=($('#pzReason')?.value||'').trim();
+      S.form=null;S.pDraft=null;updProj(p,{paused:{at:Date.now(),by:S.me,reason:r}});addNote(p.id,'system','暫停'+(r?'，原因：'+r:'')+'。');toast(`已暫停「${p.name}」`);break;}
+    case 'resumeProj':{const p=S.products.find(x=>x.id===(S.openProj||S.openProd));if(!p||!canEditProj(p))return;const n=+b.dataset.shift||0,w=pausedWork(p);
+      const patch={paused:null};let msg=`恢復進行（暫停 ${w} 個工作天），時程不變。`;
+      if(n>0&&!isInternal(p)){
+        patch.stages=clone(p.stages||[]).map(x=>x.v==='done'||x.v==='skip'?x:{...x,start:iso(addWork(pd(x.start),n)),end:iso(addWork(pd(x.end),n))});
+        patch.start=patch.stages.map(x=>x.start).sort()[0]||p.start||null;
+        if(p.due)patch.due=iso(addWork(pd(p.due),n));
+        msg=`恢復進行（暫停 ${w} 個工作天）。未完成階段順延 ${n} 個工作天${p.due?`，期限 ${ymd(pd(p.due))} → ${ymd(pd(patch.due))}`:''}。`;}
+      S.pDraft=null;updProj(p,patch);addNote(p.id,'system',msg);toast(`「${p.name}」已恢復`);break;}
     case 'editDates':S.editDates=!S.editDates;renderDrawer();break;
     case 'post':{const v=($('#noteIn').value||'').trim();if(!v)return;addNote(t.id,S.composeKind,v);S.drafts[t.id]='';renderDrawer();toast(S.composeKind==='decision'?'決策已記錄':'留言已送出');break;}
     case 'submit':patchTask(t,{review:true,reviewAt:Date.now()});addNote(t.id,'system',`提交審核，等待老闆核准定案（時限 ${settings().decisionDays} 個工作天）。`);toast('已提交審核');break;
@@ -1016,7 +1135,8 @@ document.addEventListener('click',e=>{
     case 'postProj':{const v=($('#noteIn').value||'').trim();if(!v)return;addNote(S.openProj,'comment',v);S.drafts[S.openProj]='';renderDrawer();toast('留言已送出');break;}
     case 'claim':{const v=$('#claimSel').value;if(!v){toast('請先選擇你的名字');return;}S.claims[S.me]=v;render();queue('c:'+S.me,()=>S.db.doc('claims/'+S.me).set({personId:v,at:Date.now()}));toast(`歡迎，${pname(v)}`);break;}
     case 'addPerson':{const n=$('#npName').value.trim(),d=$('#npDept').value,em=$('#npEmail').value.trim();if(!n){toast('請填寫姓名');return;}const id=(em.split('@')[0]||'').replace(/[^A-Za-z0-9_.~-]/g,'')||'p'+Date.now().toString(36);const doc={name:n,dept:d,email:em,pm:false,order:Date.now()};S.people[id]=doc;render();queue('pp:'+id,()=>S.db.doc('people/'+id).set(doc));toast('已加入 '+n);break;}
-    case 'saveSet':{const d=S.setDraft||settings();S.settings=d;S.setDraft=null;render();queue('set',()=>S.db.doc('settings/reminders').set(d));toast('提醒規則已儲存');break;}
+    case 'mailTest':mailTest();break;
+    case 'saveSet':{const cur=settings();const d={...(S.setDraft||cur),emailMode:cur.emailMode,testTo:cur.testTo};S.settings=d;S.setDraft=null;render();queue('set',()=>S.db.doc('settings/reminders').set(d));toast('提醒規則已儲存');break;}
   }
 });
 function openTask(id){S.open=id;S.openProd=null;S.openProj=null;S.form=null;S.editDates=false;renderDrawer();const d=$('#drawer');if(!d.open)d.showModal();}
@@ -1028,13 +1148,13 @@ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newPr
 addEventListener('np-blob-urls',()=>{if(S.open)renderDrawer();});
 
 function cycleCell(pid,tid){
-  const p=S.products.find(x=>x.id===pid);if(!p||!canAct())return;
+  const p=S.products.find(x=>x.id===pid);if(!p||frozen(p)||!canAct())return;
   const cells={...(p.cells||{})};const v=cells[tid]||'';cells[tid]=CELL[(CELL.indexOf(v)+1)%CELL.length];
   p.cells=cells;render();queue('p:'+pid,()=>S.db.doc('products/'+pid).update({cells}));
 }
 function updProj(p,patch){Object.assign(p,patch);render();if(live())queue('p:'+p.id,()=>S.db.doc('products/'+p.id).update(patch));}
 function cycleStage(pid,k){
-  const p=S.products.find(x=>x.id===pid);if(!p||p.dropped||!canAct())return;
+  const p=S.products.find(x=>x.id===pid);if(!p||frozen(p)||!canAct())return;
   const st=clone(p.stages||[]);const x=st.find(y=>y.k===k);if(!x)return;
   x.v=CELL[(CELL.indexOf(x.v||'')+1)%CELL.length];x.by=S.me;x.at=Date.now();updProj(p,{stages:st});
 }
@@ -1193,10 +1313,10 @@ render();onScroll();
 {const h=location.hash.slice(1);if(h&&!TAB_KEYS.includes(h)&&h!=='overview')requestAnimationFrame(()=>document.getElementById(decodeURIComponent(h))?.scrollIntoView());}
 (async()=>{
   if(!window.claude||!window.claude.use){S.mode='offline';render();return;}
-  const [db,user,assets,auditApi]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('assets').catch(()=>null),claude.use('audit').catch(()=>null)]);
+  const [db,user,assets,auditApi,mail]=await Promise.all([claude.use('db'),claude.use('user'),claude.use('assets').catch(()=>null),claude.use('audit').catch(()=>null),claude.use('mail').catch(()=>null)]);
   if(!db){S.mode='offline';render();return;}
-  S.db=db;S.user=user;S.assets=assets;S.auditApi=auditApi;
-  if(user){try{S.me=await user.id();}catch(e){}try{S.isOwner=await user.isOwner();}catch(e){}try{S.isAdmin=await user.canEdit();}catch(e){}try{S.canWrite=await user.can('data.write');}catch(e){}}
+  S.db=db;S.user=user;S.assets=assets;S.auditApi=auditApi;S.mail=mail;
+  if(user){try{S.me=await user.id();}catch(e){}try{S.myEmail=user.email?await user.email():'';}catch(e){}try{S.isOwner=await user.isOwner();}catch(e){}try{S.isAdmin=await user.canEdit();}catch(e){}try{S.canWrite=await user.can('data.write');}catch(e){}}
   if(S.tab==='admin'&&S.isAdmin)loadHist();
   const doc=d=>({id:d.id,...clone(d.data())});
   db.collection('tasks').onSnapshot(s=>{S.tasks=s.docs.map(d=>{const x=doc(d);x.checklist=x.checklist||[];x.owners=x.owners||[];return x;});S.mode='live';render();resolveNames();migrateLaunchSplit();},e=>console.error(e));
