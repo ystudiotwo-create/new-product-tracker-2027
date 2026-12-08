@@ -59,20 +59,22 @@ drop policy if exists docs_read on public.docs;
 drop policy if exists docs_insert on public.docs;
 drop policy if exists docs_update on public.docs;
 drop policy if exists docs_delete on public.docs;
-create policy docs_read on public.docs for select to authenticated using (public.is_member());
+-- 'audit' = edit history: everyone writes it (via the app), only admins read it, nobody edits or deletes it
+create policy docs_read on public.docs for select to authenticated using (
+  public.is_member() and (collection <> 'audit' or public.is_admin()));
 create policy docs_insert on public.docs for insert to authenticated with check (
   public.is_member()
   and (collection not in ('people','reminderLog') or public.is_admin())
   and (collection <> 'claims' or id = auth.uid()::text or public.is_admin()));
 create policy docs_update on public.docs for update to authenticated
-  using (public.is_member()
+  using (public.is_member() and collection <> 'audit'
     and (collection not in ('people','reminderLog') or public.is_admin())
     and (collection <> 'claims' or id = auth.uid()::text or public.is_admin()))
-  with check (public.is_member()
+  with check (public.is_member() and collection <> 'audit'
     and (collection not in ('people','reminderLog') or public.is_admin())
     and (collection <> 'claims' or id = auth.uid()::text or public.is_admin()));
 create policy docs_delete on public.docs for delete to authenticated using (
-  public.is_member()
+  public.is_member() and collection <> 'audit'
   and (collection not in ('people','reminderLog') or public.is_admin())
   and (collection <> 'claims' or id = auth.uid()::text or public.is_admin()));
 
