@@ -80,6 +80,14 @@ const db={
     async delete(){const before=clone(coll(c).get(id));const r=ok(await sb.from('docs').delete().match({collection:c,id}).select('id'));if(!r.length&&coll(c).has(id))fail({code:'42501',message:'delete not permitted'});dropRow(c,id);audit('delete',c,id,before,null);}
   };}
 };
+// daily reminder emails: Edge Function 'daily-reminders' (admins can trigger a test send)
+const mailApi={
+  async send(body){
+    const r=await sb.functions.invoke('daily-reminders',{body});
+    if(r.error){let m=r.error.message||'';try{const j=await r.error.context.json();m=j.error||m;}catch(e){}throw new Error(m||'寄送失敗');}
+    return r.data;
+  }
+};
 // history is fetched on demand (admins only), never kept in the shared cache
 const auditApi={
   async list(limit=500){const r=ok(await sb.from('docs').select('id,data,updated_at').eq('collection',AUDIT).order('updated_at',{ascending:false}).limit(limit));return r.map(x=>({id:x.id,...x.data}));}
@@ -109,7 +117,7 @@ const assets={
 let me=null,admin=false;
 const isUuid=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const user={
-  id:async()=>me.id, isOwner:async()=>admin, canEdit:async()=>admin, can:async()=>true,
+  id:async()=>me.id, email:async()=>me.email||'', isOwner:async()=>admin, canEdit:async()=>admin, can:async()=>true,
   async profiles(ids){
     const out={};const q=ids.filter(isUuid);if(!q.length)return out;
     const rows=ok(await sb.from('profiles').select('id,name').in('id',q));rows.forEach(r=>out[r.id]={name:r.name||''});return out;
@@ -142,7 +150,7 @@ async function start(session){
       if(p)await db.doc('claims/'+me.id).set({personId:p[0],at:Date.now()}).catch(console.error);
     }
   }catch(e){console.error(e);started=false;showGate('資料載入失敗，請重新整理頁面再試一次。',{logout:true,error:true});return;}
-  window.claude={use:async n=>n==='db'?db:n==='user'?user:n==='assets'?assets:n==='audit'?auditApi:null};
+  window.claude={use:async n=>n==='db'?db:n==='user'?user:n==='assets'?assets:n==='audit'?auditApi:n==='mail'?mailApi:null};
   addAccount(email);
   const s=document.createElement('script');s.src='app.js';document.body.appendChild(s);
   gate.hidden=true;
