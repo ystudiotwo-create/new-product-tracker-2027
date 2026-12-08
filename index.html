@@ -3,85 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
+<style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#f3f1ec;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style>
 <title>物外YSTUDIO-專案進度</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@500;600&display=swap">
 <style>
-/* Layout: a production run sheet. Sticky nav carries the scroll-progress bar; sections run 總覽 → 工作台 → 甘特圖 → 產品 → 儀表 → 提醒 → 規則. */
+/* Layout: soft paper page, white cards. Tabs: 我的專案 → 全部 → 各類型 → 設定與紀錄. Every tab builds its own section nav. */
 :root{
-  --bg:#ffffff; --surface:#f6f8f7; --line:#e3e8e6; --fg:#1f2937; --muted:#5b6672;
-  --accent:#047857; --accent-bright:#10b981; --accent-soft:#e7f7f0; --on-accent:#ffffff;
-  --danger:#b91c1c; --danger-soft:#fdecec; --warn:#a16207; --warn-soft:#fdf6e3; --info:#1d4ed8; --info-soft:#eaf0fe;
-  --block:#6d28d9; --block-soft:#f1ebfe;
+  --page:#f1efe9; --bg:#fffefb; --surface:#f6f4ee; --line:#e5e1d8; --fg:#232a2e; --muted:#6a7076;
+  --accent:#047857; --accent-bright:#10b981; --accent-soft:#e4f4ec; --on-accent:#ffffff;
+  --danger:#b91c1c; --danger-soft:#fbeaea; --warn:#a16207; --warn-soft:#fbf3df; --info:#1d4ed8; --info-soft:#e8eefc;
+  --block:#6d28d9; --block-soft:#efe9fc;
   --ink-on-bar:#1f2937; --stop:#b23a3a;
   --c1:#b9d4a0; --c2:#f5c09a; --c3:#f0d03c; --c4:#3ea6dc; --c5:#f0a830; --c6:#b8a47e; --c7:#7cc35a; --c8:#b9a0d4; --c9:#e8a0b8;
   --font-body:"Noto Sans TC",system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;
   --font-data:"IBM Plex Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
-  --shadow:0 10px 30px rgba(15,40,30,.12);
+  --shadow:0 10px 30px rgba(15,40,30,.12); --card-shadow:0 1px 2px rgba(40,35,20,.05),0 2px 8px rgba(40,35,20,.04);
 }
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#111816; --surface:#18211e; --line:#2a3632; --fg:#e7ecea; --muted:#9aa8a3;
+  --page:#0e1412; --bg:#161e1b; --surface:#1c2622; --line:#2a3632; --fg:#e7ecea; --muted:#9aa8a3;
   --accent:#34d399; --accent-bright:#34d399; --accent-soft:#16352a; --on-accent:#06281c;
   --danger:#f87171; --danger-soft:#3a1d1d; --warn:#facc15; --warn-soft:#352e14; --info:#93b4fb; --info-soft:#1c2740;
   --block:#c4b5fd; --block-soft:#2a2340;
-  --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark;
+  --shadow:0 10px 30px rgba(0,0,0,.5); --card-shadow:none; color-scheme:dark;
 }}
 :root[data-theme="dark"]{
-  --bg:#111816; --surface:#18211e; --line:#2a3632; --fg:#e7ecea; --muted:#9aa8a3;
+  --page:#0e1412; --bg:#161e1b; --surface:#1c2622; --line:#2a3632; --fg:#e7ecea; --muted:#9aa8a3;
   --accent:#34d399; --accent-bright:#34d399; --accent-soft:#16352a; --on-accent:#06281c;
   --danger:#f87171; --danger-soft:#3a1d1d; --warn:#facc15; --warn-soft:#352e14; --info:#93b4fb; --info-soft:#1c2740;
   --block:#c4b5fd; --block-soft:#2a2340;
-  --shadow:0 10px 30px rgba(0,0,0,.5); color-scheme:dark;
+  --shadow:0 10px 30px rgba(0,0,0,.5); --card-shadow:none; color-scheme:dark;
 }
 *{box-sizing:border-box}
-html{scroll-behavior:smooth;scroll-padding-top:116px}
-body{background:var(--bg);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.6}
+html{scroll-behavior:smooth;scroll-padding-top:150px}
+body{background:var(--page);color:var(--fg);font-family:var(--font-body);font-size:15px;line-height:1.6}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:16px}
 h1,h2,h3{text-wrap:balance;margin:0;line-height:1.25}
 button{font:inherit;color:inherit;cursor:pointer}
-button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent-bright);outline-offset:2px}
 .num{font-family:var(--font-data);font-variant-numeric:tabular-nums}
 
-.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;gap:16px;height:56px}
+/* header: brand + account / type tabs / section nav (every tab) */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--page) 92%,transparent);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:16px;height:52px}
 .brand{font-weight:900;letter-spacing:.02em;white-space:nowrap}
 .brand small{font-weight:500;color:var(--muted);margin-left:8px;font-size:12px}
-.nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-left:auto}
-.nav a{color:var(--muted);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:6px;white-space:nowrap}
-.nav a.on{color:var(--accent);background:var(--accent-soft);font-weight:700}
+.spacer{flex:1}
 .progress{position:absolute;left:0;right:0;bottom:-1px;height:3px}
 .progress i{display:block;height:100%;background:var(--accent-bright);transform-origin:0 50%;transform:scaleX(0);transition:transform .12s linear}
 @media (prefers-reduced-motion:reduce){.progress i{transition:none}html{scroll-behavior:auto}}
 @media (max-width:700px){.brand small{display:none}}
 .tabs{border-top:1px solid var(--line)}
-.tabs .wrap{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;height:auto}
-.tab{border:0;background:none;padding:10px 14px;font-size:14px;font-weight:500;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
+.tabs .wrap{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;height:auto}
+.tab{border:0;background:none;padding:10px 12px;font-size:14px;font-weight:500;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap}
 .tab[aria-selected="true"]{color:var(--fg);font-weight:700;border-bottom-color:var(--accent-bright)}
 .tab .num{font-size:12px;margin-left:6px;color:var(--muted)}
+.tab.mine{color:var(--fg)}
+.tab.mine[aria-selected="true"]{color:var(--accent)}
+.tab.end{margin-left:auto}
+.tab .dot{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:var(--danger);color:#fff;font-size:11px;font-weight:700;text-align:center;padding:0 5px;margin-left:6px;font-family:var(--font-data)}
+.subnav{border-top:1px solid var(--line)}
+.subnav .wrap{height:40px;gap:8px}
+.subnav .lbl{font-size:12px;color:var(--muted);white-space:nowrap}
+.nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+.nav a{color:var(--muted);text-decoration:none;font-size:13px;padding:4px 10px;border-radius:6px;white-space:nowrap}
+.nav a.on{color:var(--accent);background:var(--accent-soft);font-weight:700}
 .tb{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:4px;white-space:nowrap}
 .tb-internal{background:var(--accent-soft);color:var(--accent)}
 .tb-external{background:var(--info-soft);color:var(--info)}
 .tb-gift{background:var(--warn-soft);color:var(--warn)}
+.tb-project{background:var(--block-soft);color:var(--block)}
 
-section{padding-block:48px;border-bottom:1px solid var(--line)}
+section{padding-block:28px}
+section+section{border-top:1px dashed var(--line)}
 .eyebrow{font-size:12px;letter-spacing:.14em;color:var(--accent);font-weight:700}
-.sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:24px}
-.sec-head h2{font-size:28px;font-weight:900;margin-top:4px}
-.sec-head p{margin:6px 0 0;color:var(--muted);max-width:62ch}
+.sec-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:16px}
+.sec-head h2{font-size:22px;font-weight:900;margin-top:2px}
+.sec-head p{margin:4px 0 0;color:var(--muted);max-width:62ch;font-size:14px}
+details.help{font-size:13px;color:var(--muted);margin-top:4px;max-width:70ch}
+details.help summary{cursor:pointer;color:var(--accent);font-weight:700;list-style:none;display:inline-flex;align-items:center;gap:4px}
+details.help summary::-webkit-details-marker{display:none}
+details.help summary::before{content:"?";display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;border:1.5px solid currentColor;font-size:11px}
+details.help[open] p{margin:6px 0 0}
 
-.hero{padding-block:40px 44px}
-.hero h1{font-size:clamp(30px,5vw,48px);font-weight:900;letter-spacing:.01em}
-.hero .lead{color:var(--muted);max-width:62ch;margin:12px 0 24px}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:24px}
-.stat{border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+/* cards */
+.card,.stat,.col,.panel,.rule,.newp,.gscroll,.plist,.pscroll,.pcard,.mail,.hist{background:var(--bg);box-shadow:var(--card-shadow)}
+.hero{padding-block:24px 28px}
+.hero h1{font-size:clamp(24px,3.4vw,32px);font-weight:900;letter-spacing:.01em;margin-top:4px}
+.hero .lead{color:var(--muted);max-width:62ch;margin:6px 0 18px;font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.stat{border:1px solid var(--line);border-radius:12px;padding:14px 16px;min-width:0}
 .stat .k{font-size:13px;color:var(--muted)}
-.stat .v{font-size:32px;font-weight:600;line-height:1.1;margin-top:6px}
+.stat .v{font-size:30px;font-weight:600;line-height:1.1;margin-top:6px}
 .stat .v small{font-size:14px;color:var(--muted);font-family:var(--font-body);margin-left:4px;font-weight:500}
 .stat .s{font-size:13px;color:var(--muted);margin-top:4px}
-.stat.hot{background:var(--accent-soft);border-color:transparent}
-.stat.hot .v{color:var(--accent)}
+.stat.hot{background:var(--accent);border-color:transparent;color:var(--on-accent)}
+.stat.hot .k,.stat.hot .s,.stat.hot .v small{color:color-mix(in srgb,var(--on-accent) 80%,transparent)}
+.stat.alert{border-left:4px solid var(--danger)}
+.stat.alert .v{color:var(--danger)}
+.stat.calm .v{color:var(--accent)}
 @media (max-width:820px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .btn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:9px 16px;font-weight:700;font-size:14px;text-decoration:none;color:var(--fg)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
@@ -90,19 +111,38 @@ section{padding-block:48px;border-bottom:1px solid var(--line)}
 .btn.danger[data-confirm="1"]{background:var(--danger);color:var(--bg)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .btn.sm{padding:5px 10px;font-size:13px}
-.banner{border-radius:8px;padding:10px 14px;font-size:14px;margin-bottom:16px;background:var(--info-soft);color:var(--info);display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+.banner{border-radius:10px;padding:10px 14px;font-size:14px;margin-bottom:16px;background:var(--info-soft);color:var(--info);display:flex;gap:12px;flex-wrap:wrap;align-items:center;justify-content:space-between}
 .banner.warn{background:var(--warn-soft);color:var(--warn)}
+#banner:not(:empty){padding-top:16px}
 
-.roles{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px;align-items:center}
+.roles{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .roles span{font-size:13px;color:var(--muted);margin-right:4px}
-.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 14px;font-size:14px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:5px 12px;font-size:13px}
 .chip[aria-pressed="true"]{background:var(--fg);color:var(--bg);border-color:var(--fg);font-weight:700}
-.who-am-i{font-size:14px;color:var(--muted);margin-bottom:12px}
-.who-am-i b{color:var(--fg)}
 
-.bench{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:16px}
+/* my projects */
+.hello{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:12px;margin-bottom:18px}
+.hello h1{font-size:clamp(24px,3.4vw,32px);font-weight:900}
+.hello .who{font-size:14px;color:var(--muted);margin-top:4px}
+.hello .who b{color:var(--fg)}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.pcard{border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;gap:8px;text-align:left;font:inherit;color:inherit;width:100%;min-width:0}
+button.pcard:hover{border-color:var(--muted)}
+.pcard.over{border-left:4px solid var(--danger)}
+.pcard.blocked{border-left:4px solid var(--block)}
+.pcard .hd{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.pcard .nm{font-weight:700;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pcard .now{font-size:13px;color:var(--muted)}
+.pcard .now b{color:var(--fg)}
+.pcard .ft{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:var(--muted);align-items:center}
+.pcard .due{font-family:var(--font-data);font-weight:600;color:var(--fg)}
+.pcard .due.late{color:var(--danger)}
+.grp{font-size:13px;font-weight:700;color:var(--muted);margin:18px 0 8px;display:flex;gap:8px;align-items:center}
+.grp:first-child{margin-top:0}
+
+.bench{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:12px}
 @media (max-width:960px){.bench{grid-template-columns:1fr}}
-.col{border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:12px}
+.col{border:1px solid var(--line);border-radius:12px;padding:16px;min-width:0;display:flex;flex-direction:column;gap:12px}
 .col h3{font-size:16px;font-weight:700;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .col h3 .num{font-size:13px;color:var(--muted);font-weight:500}
 .stack{display:grid;gap:10px}
@@ -122,12 +162,12 @@ section{padding-block:48px;border-bottom:1px solid var(--line)}
 .pill{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
 .p-todo{background:var(--surface);color:var(--muted);border:1px solid var(--line)}
 .p-active{background:var(--info-soft);color:var(--info)}
-.p-over{background:var(--danger-soft);color:var(--danger)}
+.p-over{background:var(--danger);color:#fff}
 .p-review{background:var(--warn-soft);color:var(--warn)}
 .p-review.late{background:var(--danger-soft);color:var(--danger)}
 .p-done{background:var(--accent-soft);color:var(--accent)}
 .p-lock{background:var(--fg);color:var(--bg)}
-.p-blocked{background:var(--block-soft);color:var(--block)}
+.p-blocked{background:var(--block);color:#fff}
 .p-slip{background:transparent;color:var(--danger);border:1px solid var(--danger)}
 .bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .bar i{display:block;height:100%;background:var(--accent-bright)}
@@ -139,10 +179,10 @@ section{padding-block:48px;border-bottom:1px solid var(--line)}
 .sub{font-size:12px;color:var(--muted)}
 
 .toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:12px}
-.toolbar label{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.toolbar label{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;white-space:nowrap}
 select,input[type=month],input[type=date],input[type=number]{font:inherit;font-size:14px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg)}
 .legend{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
-.gscroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.gscroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 .gantt{--label:260px;--owner:130px;--m:58px;display:grid;grid-template-columns:var(--label) var(--owner) calc(var(--m)*16);min-width:calc(var(--label) + var(--owner) + var(--m)*16);font-size:13px}
 .g-h{background:var(--fg);color:var(--bg);font-weight:700;font-family:var(--font-data);text-align:center;padding:6px 0;font-size:13px}
 .g-h.left{position:sticky;left:0;z-index:3}
@@ -168,13 +208,13 @@ select,input[type=month],input[type=date],input[type=number]{font:inherit;font-s
 .g-bar.lock{box-shadow:inset 0 0 0 2px var(--fg)}
 .g-bar:hover{filter:brightness(1.05)}
 .today{position:absolute;top:0;bottom:0;width:2px;background:var(--danger);pointer-events:none;z-index:1}
-.today-tag{position:absolute;top:2px;transform:translateX(-50%);font-size:10px;font-weight:700;color:var(--bg);background:var(--danger);padding:0 5px;border-radius:3px;white-space:nowrap;z-index:2}
+.today-tag{position:absolute;top:2px;transform:translateX(-50%);font-size:10px;font-weight:700;color:#fff;background:var(--danger);padding:0 5px;border-radius:3px;white-space:nowrap;z-index:2}
 .g-track.first .today{top:18px}
 .lg-base{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .lg-base i{width:20px;height:12px;border:1.5px dashed var(--muted);border-radius:3px;display:inline-block}
 
 /* products matrix */
-.pscroll{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+.pscroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
 table.pm{border-collapse:collapse;width:100%;min-width:760px;font-size:13px}
 .pm th,.pm td{border-bottom:1px solid var(--line);padding:8px;text-align:center}
 .pm th{background:var(--surface);font-weight:700;font-size:12px;line-height:1.35}
@@ -195,15 +235,18 @@ table.ptab{border-collapse:collapse;width:100%;font-size:13px}
 .ptab tbody th{font-weight:600}
 .ptab input[type=month]{width:100%;min-width:120px}
 .addrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-/* project tabs: date-based timeline + project list */
-.newp{border:1px solid var(--line);border-radius:10px;padding:16px;margin-top:24px;display:grid;gap:12px}
-.newp h3{font-size:16px}
+/* new-project form, folded behind a button */
+details.newp{border:1px solid var(--line);border-radius:12px;padding:0;margin-top:16px}
+details.newp>summary{list-style:none;cursor:pointer;padding:12px 16px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px}
+details.newp>summary::-webkit-details-marker{display:none}
+details.newp>summary::before{content:"＋";font-size:16px}
+details.newp[open]>summary::before{content:"－"}
+details.newp .in{padding:0 16px 16px;display:grid;gap:12px}
 .newp .fl{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
 .newp label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
 .newp input[type=text]{width:220px}
-.tstats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:24px}
+.tstats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:20px}
 @media (max-width:1100px){.tstats{grid-template-columns:repeat(3,minmax(0,1fr))}}
-.tb-project{background:var(--block-soft);color:var(--block)}
 .cell.skip{background:transparent;color:var(--muted);border-style:dashed;text-decoration:line-through}
 .stg-ed{display:grid;gap:6px}
 .stg-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -215,7 +258,7 @@ table.ptab{border-collapse:collapse;width:100%;font-size:13px}
 .stg-flow>div{min-width:96px}
 .ptab input[type=date]{min-width:0;width:100%;padding:6px}
 @media (max-width:820px){.tstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.tstats button.stat{text-align:left;background:var(--bg);font:inherit;color:inherit}
+.tstats button.stat{text-align:left;font:inherit;color:inherit}
 .tstats button.stat:hover{border-color:var(--muted)}
 .dgw{position:relative;min-width:calc(var(--label) + var(--tw))}
 .dg{--label:260px;display:grid;grid-template-columns:var(--label) minmax(var(--tw),1fr);font-size:13px}
@@ -237,7 +280,7 @@ table.ptab{border-collapse:collapse;width:100%;font-size:13px}
 .dg-seg:hover{filter:brightness(.97)}
 .lg-seg{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--muted)}
 .lg-seg i{position:static;display:inline-block;width:18px;height:12px}
-.plist{border:1px solid var(--line);border-radius:10px;overflow-x:auto;margin-top:24px}
+.plist{border:1px solid var(--line);border-radius:12px;overflow-x:auto}
 table.pl{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
 .pl th,.pl td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:middle}
 .pl thead th{background:var(--surface);font-size:12px}
@@ -246,10 +289,13 @@ table.pl{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
 .pl .bar{width:90px}
 .pl td.c{text-align:center}
 .addrow input{max-width:320px}
+.vsw{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--bg)}
+.vsw button{border:0;background:none;padding:5px 12px;font-size:13px}
+.vsw button[aria-pressed="true"]{background:var(--fg);color:var(--bg);font-weight:700}
 
-.dash{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dash{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:860px){.dash{grid-template-columns:1fr}}
-.panel{border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
+.panel{border:1px solid var(--line);border-radius:12px;padding:18px;min-width:0}
 .panel h3{font-size:16px;margin-bottom:12px}
 .mrow{display:grid;grid-template-columns:150px 1fr 48px;gap:12px;align-items:center;padding-block:6px;font-size:14px}
 .mrow .bar{height:10px;border-radius:5px}
@@ -261,7 +307,7 @@ table.pl{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
 .ms .r{margin-left:auto}
 
 /* reminders */
-.rem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px}
+.rem{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:12px}
 @media (max-width:900px){.rem{grid-template-columns:1fr}}
 .form{display:grid;gap:14px}
 .field{display:grid;gap:6px;font-size:14px}
@@ -281,16 +327,27 @@ table.pl{border-collapse:collapse;width:100%;min-width:820px;font-size:13px}
 .mem{display:grid;grid-template-columns:minmax(0,1.2fr) 130px minmax(0,1.6fr) auto;gap:8px;align-items:center;font-size:14px}
 .mem input[type=email]{font:inherit;font-size:14px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:var(--fg);width:100%}
 @media (max-width:640px){.mem{grid-template-columns:1fr 1fr}.mem input[type=email]{grid-column:1/-1}}
-.results{border:1px solid var(--line);border-radius:8px;max-height:220px;overflow:auto}
-.results button{display:flex;width:100%;justify-content:space-between;gap:8px;border:0;border-bottom:1px solid var(--line);background:var(--bg);padding:8px 12px;text-align:left;font-size:14px}
-.results button:hover{background:var(--surface)}
 
-.rules{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}
+/* edit history */
+.hist{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.hday{padding:8px 16px;background:var(--surface);font-size:12px;font-weight:700;color:var(--muted);border-bottom:1px solid var(--line);position:sticky;top:0}
+.hrow{display:grid;grid-template-columns:52px 120px minmax(0,1fr);gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);font-size:14px;align-items:baseline}
+.hrow:last-child{border-bottom:0}
+.hrow .t{font-family:var(--font-data);font-size:12px;color:var(--muted)}
+.hrow .u{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .w{min-width:0}
+.hrow .w ul{margin:4px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+.hrow .op{font-size:11px;font-weight:700;padding:1px 6px;border-radius:4px;margin-right:6px;background:var(--surface);color:var(--muted)}
+.hrow .op.del{background:var(--danger-soft);color:var(--danger)}
+.hrow .op.new{background:var(--accent-soft);color:var(--accent)}
+@media (max-width:640px){.hrow{grid-template-columns:44px minmax(0,1fr)}.hrow .w{grid-column:1/-1}}
+
+.rules{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:860px){.rules{grid-template-columns:1fr}}
-.rule{border:1px solid var(--line);border-radius:10px;padding:18px}
+.rule{border:1px solid var(--line);border-radius:12px;padding:18px}
 .rule b{display:block;color:var(--accent);margin-bottom:6px}
 .rule.stop{background:var(--stop);border-color:var(--stop);color:#fff}
-.rule.stop b{color:#fff;font-size:22px;letter-spacing:.2em}
+.rule.stop b{color:#fff;font-size:20px;letter-spacing:.2em}
 footer{padding-block:28px;color:var(--muted);font-size:13px}
 
 dialog{border:0;padding:0;margin:0 0 0 auto;height:100%;max-height:100%;width:min(580px,100%);background:var(--bg);color:var(--fg);box-shadow:var(--shadow)}
@@ -303,6 +360,10 @@ dialog::backdrop{background:rgba(10,20,16,.45)}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;font-size:14px;align-items:center}
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;min-width:0}
+.mchips{display:flex;flex-wrap:wrap;gap:6px}
+.mchips label{display:inline-flex;gap:4px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:13px;cursor:pointer}
+.mchips label:has(input:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent);font-weight:700}
+.mchips input{width:14px;height:14px;margin:0;accent-color:var(--accent-bright)}
 .blk h4{margin:0 0 10px;font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .box{border-radius:8px;padding:12px;font-size:14px;display:grid;gap:8px}
 .box.lock{background:var(--fg);color:var(--bg)}
@@ -331,11 +392,12 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
 .grid2 label{display:grid;gap:4px;font-size:13px;color:var(--muted)}
 .toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:8px;font-size:14px;z-index:50;max-width:calc(100% - 32px)}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.preview-flag{background:var(--warn);color:#fff;font-size:12px;font-weight:700;text-align:center;padding:4px 16px}
 </style>
 <style>
 /* login gate + account menu */
-.gate{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px 16px}
-.gate-card{max-width:420px;width:100%;border:1px solid var(--line);border-radius:12px;padding:28px;display:grid;gap:14px;text-align:center}
+.gate{position:fixed;inset:0;z-index:100;background:var(--page);display:flex;align-items:center;justify-content:center;padding:24px 16px}
+.gate-card{max-width:420px;width:100%;border:1px solid var(--line);border-radius:12px;padding:28px;display:grid;gap:14px;text-align:center;background:var(--bg);box-shadow:var(--card-shadow)}
 .gate-card h1{font-size:24px;font-weight:900}
 .gate-card p{margin:0;color:var(--muted);font-size:14px}
 .gate-card .btn{justify-self:center}
@@ -353,39 +415,96 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
 </div></div>
 
 <header class="top">
+  <div class="preview-flag" id="previewFlag" hidden>預覽版 · 資料與正式網站共用，在這裡做的修改會直接影響正式資料</div>
   <div class="wrap">
     <div class="brand">物外YSTUDIO-專案進度<small>內部新品・外部設計・企禮客製</small></div>
-    <nav class="nav" id="secNav" aria-label="頁面章節">
-      <a href="#overview">總覽</a><a href="#bench">工作台</a><a href="#gantt">甘特圖</a><a href="#products">產品</a><a href="#dash">儀表</a><a href="#remind">提醒</a><a href="#rules">規則</a>
-    </nav>
+    <div class="spacer"></div>
   </div>
-  <div class="tabs"><div class="wrap" role="tablist" aria-label="專案類型" id="tabs">
+  <div class="tabs"><div class="wrap" role="tablist" aria-label="分頁" id="tabs">
+    <button class="tab mine" role="tab" id="tab-mine" data-tab="mine" aria-controls="pane-mine">我的專案</button>
     <button class="tab" role="tab" id="tab-all" data-tab="all" aria-controls="pane-all">全部專案</button>
     <button class="tab" role="tab" id="tab-internal" data-tab="internal" aria-controls="pane-internal">內部新品開發</button>
     <button class="tab" role="tab" id="tab-project" data-tab="project" aria-controls="pane-type">內部專案</button>
     <button class="tab" role="tab" id="tab-external" data-tab="external" aria-controls="pane-type">外部設計案</button>
     <button class="tab" role="tab" id="tab-gift" data-tab="gift" aria-controls="pane-type">企禮客製案</button>
+    <button class="tab end" role="tab" id="tab-admin" data-tab="admin" aria-controls="pane-admin">設定與紀錄</button>
   </div></div>
+  <div class="subnav"><div class="wrap" style="display:flex;align-items:center"><span class="lbl">本頁</span><nav class="nav" id="secNav" aria-label="本頁章節"></nav></div></div>
   <div class="progress" aria-hidden="true"><i id="prog"></i></div>
 </header>
 
 <main>
+<div class="wrap" id="banner"></div>
+
+<!-- 我的專案：每個人看到自己參與的專案與待辦 -->
+<div id="pane-mine" role="tabpanel" aria-labelledby="tab-mine" hidden>
+  <section id="mine" data-nav="重點">
+    <div class="wrap">
+      <div class="hello">
+        <div><div class="eyebrow" id="mWeek">本週</div><h1 id="mHello">我的專案</h1><div class="who" id="whoami"></div></div>
+      </div>
+      <div class="stats" id="mStats"></div>
+    </div>
+  </section>
+  <section id="bench" data-nav="待辦">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="eyebrow">待辦</div><h2>這週該完成的事</h2></div>
+        <label class="sub" style="display:flex;gap:8px;align-items:center">年度新品任務範圍 <select id="viewSel" aria-label="年度新品任務範圍"></select></label>
+      </div>
+      <div class="bench">
+        <div class="col"><h3>本週待辦 <span class="num" id="wkCount"></span></h3><div id="wk" class="stack"></div></div>
+        <div class="col"><h3 id="decTitle">等我處理</h3><div id="dec" class="stack"></div></div>
+        <div class="col"><h3>本月範圍 <span class="num" id="moCount"></span></h3><div id="mo"></div>
+          <h3 style="margin-top:8px">下個月開始</h3><div id="next"></div></div>
+      </div>
+    </div>
+  </section>
+  <section id="myProjects" data-nav="我參與的專案">
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="eyebrow">我參與的專案</div><h2>我負責或參與的專案進度</h2>
+        <details class="help"><summary>怎麼算「參與」</summary><p>你是主責人、參與成員或建立者的專案都會出現在這裡。內部新品開發依你的部門顯示年度階段任務。要把同事加進專案，打開專案詳情，在「參與成員」勾選。</p></details></div>
+        <label class="sub"><input type="checkbox" id="myClosed">顯示已完成</label>
+      </div>
+      <div id="myList"></div>
+    </div>
+  </section>
+  <section id="teamRisk" data-nav="全公司需注意" hidden>
+    <div class="wrap">
+      <div class="sec-head"><div><div class="eyebrow">主管檢視</div><h2>全公司逾期或有問題的專案</h2><p>只有老闆、產品PM 與管理者會看到這一區。</p></div></div>
+      <div id="riskList"></div>
+    </div>
+  </section>
+</div>
+
 <div id="pane-all" role="tabpanel" aria-labelledby="tab-all" hidden>
-  <section id="all">
+  <section id="all" data-nav="總覽">
     <div class="wrap">
       <div class="sec-head">
         <div><div class="eyebrow">全部專案</div><h2>公司所有專案進度一覽</h2>
-        <p>內部新品、外部設計案、企禮客製案放在一起看。各類型的時程細節請到上方分頁；這裡只看誰落後、誰快到期。點專案名稱或色條開啟詳情。</p></div>
+        <details class="help"><summary>怎麼看</summary><p>內部新品、外部設計案、企禮客製案放在一起看，只看誰落後、誰快到期。各類型的時程細節請到上方分頁。點專案名稱或色條開啟詳情。</p></details></div>
       </div>
       <div id="allBanner"></div>
       <div class="tstats" id="allStats"></div>
-      <div class="toolbar"><div class="roles" id="allFilter" role="group" aria-label="類型篩選" style="margin:0"></div>
+      <div class="toolbar"><div class="roles" id="allFilter" role="group" aria-label="類型篩選"></div>
         <label><input type="checkbox" id="allClosed">顯示已完成與停止的專案</label>
-        <div class="legend" id="allLegend"></div></div>
+        <span class="spacer"></span><div class="vsw" role="group" aria-label="顯示方式" id="allView"></div></div>
+    </div>
+  </section>
+  <section id="allTimeline" data-nav="時程圖">
+    <div class="wrap">
+      <div class="toolbar"><b>時程圖</b><div class="legend" id="allLegend"></div></div>
       <div class="gscroll" id="allGantt"></div>
-      <div class="plist" id="allList"></div>
-      <div class="newp" id="afForm" hidden>
-        <h3>新增專案</h3>
+    </div>
+  </section>
+  <section id="allTable" data-nav="專案清單">
+    <div class="wrap">
+      <div class="toolbar" data-v="list"><b>專案清單</b></div>
+      <div class="plist" id="allList" data-v="list"></div>
+      <details class="newp" id="afForm" data-nav="新增專案" hidden>
+        <summary>新增專案</summary>
+        <div class="in">
         <div class="fl">
           <label for="afName">專案名稱<input type="text" id="afName" placeholder="例如：某品牌 2027 春節禮盒"></label>
           <label for="afType">類型<select id="afType"><option value="project">內部專案（包裝、陳列、改款等）</option><option value="internal">內部新品開發（年度完整流程）</option><option value="external">外部設計案</option><option value="gift">企禮客製案</option></select></label>
@@ -398,23 +517,39 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
         </div>
         <div class="stg-ed" id="afStages" data-ext></div>
         <div class="sub" id="afHint"></div>
-      </div>
+        </div>
+      </details>
     </div>
   </section>
 </div>
+
 <div id="pane-type" role="tabpanel" hidden>
-  <section id="typeSec">
+  <section id="typeSec" data-nav="總覽">
     <div class="wrap">
       <div class="sec-head">
-        <div><div class="eyebrow" id="tyEyebrow"></div><h2 id="tyTitle"></h2><p id="tyDesc"></p></div>
+        <div><div class="eyebrow" id="tyEyebrow"></div><h2 id="tyTitle"></h2>
+        <details class="help"><summary>說明</summary><p id="tyDesc"></p></details></div>
         <div id="tySummary"></div>
       </div>
       <div id="tyBanner"></div>
-      <div class="toolbar"><label><input type="checkbox" id="tyClosed">顯示已完成與停止的專案</label><div class="legend" id="tyLegend"></div></div>
+      <div class="toolbar"><label><input type="checkbox" id="tyClosed">顯示已完成與停止的專案</label><span class="spacer"></span><div class="vsw" role="group" aria-label="顯示方式" id="tyView"></div></div>
+    </div>
+  </section>
+  <section id="tyTimeline" data-nav="時程圖">
+    <div class="wrap">
+      <div class="toolbar"><b>時程圖</b><div class="legend" id="tyLegend"></div></div>
       <div class="gscroll" id="tyGantt"></div>
-      <div class="plist" id="tyList"></div>
-      <div class="newp" id="tfForm" hidden>
-        <h3>新增專案</h3>
+    </div>
+  </section>
+  <section id="tyTable" data-nav="階段進度">
+    <div class="wrap">
+      <div data-v="list">
+        <div class="toolbar"><b>階段進度</b><span class="sub">點階段切換狀態：未開始 → 進行中 → 完成 → 有問題 → 不需要</span></div>
+        <div class="pscroll" id="tyList"></div>
+      </div>
+      <details class="newp" id="tfForm" data-nav="新增專案" hidden>
+        <summary>新增專案</summary>
+        <div class="in">
         <div class="fl">
           <label for="tfName">專案名稱<input type="text" id="tfName" placeholder="例如：某品牌 2027 春節禮盒"></label>
           <label for="tfKind">專案性質<select id="tfKind"></select></label>
@@ -426,45 +561,27 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
         </div>
         <div class="stg-ed" id="tfStages" data-ext></div>
         <div class="sub" id="tfHint"></div>
-      </div>
+        </div>
+      </details>
     </div>
   </section>
 </div>
+
 <div id="pane-internal" role="tabpanel" aria-labelledby="tab-internal" hidden>
-  <section id="overview" class="hero">
+  <section id="overview" class="hero" data-nav="總覽">
     <div class="wrap">
-      <div id="banner"></div>
       <div class="eyebrow" id="weekLabel">本週</div>
       <h1 id="heroTitle">現在進行：內部年度新品會議</h1>
-      <p class="lead">每個任務都有一位主責人。卡住要寫明在等誰，等老闆決策有時限，延後的天數會留下紀錄。已定案的階段鎖定，要改必須提出變更申請。</p>
+      <p class="lead">每個任務都有一位主責人，已定案的階段鎖定，要改必須提出變更申請。完整流程規則在「設定與紀錄」。</p>
       <div class="stats" id="stats"></div>
-      <a class="btn primary" href="#bench">查看我的待辦</a>
     </div>
   </section>
 
-  <section id="bench">
+  <section id="gantt" data-nav="甘特圖">
     <div class="wrap">
       <div class="sec-head">
-        <div><div class="eyebrow">我的工作台</div><h2>這週、這個月該完成的事</h2>
-        <p>依你的帳號顯示主責與所屬部門的任務。每個檢查項目都有日期，沒有設定的會依任務期間平均分配並標示「建議」。</p></div>
-        <div id="deptRate"></div>
-      </div>
-      <div class="who-am-i" id="whoami"></div>
-      <div class="roles" id="roles" role="group" aria-label="檢視範圍"></div>
-      <div class="bench">
-        <div class="col"><h3>本週待辦 <span class="num" id="wkCount"></span></h3><div id="wk" class="stack"></div></div>
-        <div class="col"><h3 id="decTitle">等我處理</h3><div id="dec" class="stack"></div></div>
-        <div class="col"><h3>本月範圍 <span class="num" id="moCount"></span></h3><div id="mo"></div>
-          <h3 style="margin-top:8px">下個月開始</h3><div id="next"></div></div>
-      </div>
-    </div>
-  </section>
-
-  <section id="gantt">
-    <div class="wrap">
-      <div class="sec-head">
-        <div><div class="eyebrow">甘特圖</div><h2>年度新品時程表（月單位）</h2>
-        <p>色條深色部分為完成比例，虛線框是原訂時程。紅線是今天，紅框逾期，紫框卡住，黑框已定案。點色條開啟詳情。選擇「品項」可看單一新品的個別時程。</p></div>
+        <div><div class="eyebrow">甘特圖</div><h2>年度新品時程表</h2>
+        <details class="help"><summary>圖例說明</summary><p>色條深色部分為完成比例，虛線框是原訂時程。紅線是今天，紅框逾期，紫框卡住，黑框已定案。點色條開啟詳情。選擇「品項」可看單一新品的個別時程。</p></details></div>
       </div>
       <div class="toolbar">
         <label for="fDept">負責單位
@@ -479,51 +596,71 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
     </div>
   </section>
 
-  <section id="products">
+  <section id="products" data-nav="產品進度">
     <div class="wrap">
       <div class="sec-head">
         <div><div class="eyebrow">產品進度</div><h2>每一款新品走到哪裡</h2>
-        <p>第 2 階段定案後，把今年的新品逐款加入。點格子切換狀態：未開始、進行中、完成、有問題、不需要（這款不走這個階段，不計入進度與逾期）。格子下方是該品項這個階段的時程，粗體為自訂；點品名可個別調整時程。停止開發的品項會保留紀錄但淡出。</p></div>
+        <details class="help"><summary>怎麼操作</summary><p>第 2 階段定案後，把今年的新品逐款加入。點格子切換狀態：未開始、進行中、完成、有問題、不需要（這款不走這個階段，不計入進度與逾期）。格子下方是該品項這個階段的時程，粗體為自訂；點品名可個別調整時程。停止開發的品項會保留紀錄但淡出。</p></details></div>
         <div id="prodSummary"></div>
       </div>
       <div id="prodWrap"></div>
     </div>
   </section>
 
-  <section id="dash">
+  <section id="dash" data-nav="進度儀表">
     <div class="wrap">
-      <div class="sec-head"><div><div class="eyebrow">進度儀表</div><h2>落後在哪裡，一眼看清楚</h2></div></div>
+      <div class="sec-head"><div><div class="eyebrow">進度儀表</div><h2>落後在哪裡</h2></div></div>
       <div class="dash">
+        <div class="panel"><h3>逾期、卡住與待決策</h3><div id="alerts"></div></div>
+        <div class="panel"><h3>接下來的里程碑</h3><div id="miles"></div></div>
         <div class="panel"><h3>各階段完成率</h3><div id="stageRates"></div></div>
         <div class="panel"><h3>各部門完成率</h3><div id="deptRates"></div></div>
-        <div class="panel"><h3>逾期、卡住與待決策</h3><div id="alerts"></div></div>
-        <div class="panel"><h3>延後紀錄</h3><div id="slips"></div></div>
-        <div class="panel" style="grid-column:1/-1"><h3>接下來的里程碑</h3><div id="miles"></div></div>
+        <div class="panel" style="grid-column:1/-1"><h3>延後紀錄</h3><div id="slips"></div></div>
       </div>
     </div>
   </section>
+</div>
 
-  <section id="remind">
+<div id="pane-admin" role="tabpanel" aria-labelledby="tab-admin" hidden>
+  <section id="history" data-nav="編輯紀錄" hidden>
+    <div class="wrap">
+      <div class="sec-head">
+        <div><div class="eyebrow">編輯紀錄 · 僅管理者可見</div><h2>誰在什麼時候改了什麼</h2><p>勾選、狀態切換、時程調整、新增與刪除專案、留言與上傳檔案都會記錄。</p></div>
+        <button class="btn sm" data-act="histReload">重新整理</button>
+      </div>
+      <div class="toolbar">
+        <label for="hWho">人員 <select id="hWho"><option value="">全部</option></select></label>
+        <label for="hType">項目 <select id="hType"><option value="">全部</option><option value="tasks">年度階段任務</option><option value="products">專案與新品</option><option value="notes">留言</option><option value="files">檔案</option><option value="people">人員名冊</option><option value="settings">提醒規則</option></select></label>
+        <label for="hQ" style="flex:1;min-width:200px">搜尋 <input type="search" id="hQ" placeholder="專案名稱或內容"></label>
+      </div>
+      <div id="histList"></div>
+    </div>
+  </section>
+  <section id="remind" data-nav="Email 提醒">
     <div class="wrap">
       <div class="sec-head">
         <div><div class="eyebrow">Email 提醒</div><h2>誰會在什麼時候收到提醒</h2>
-        <p>每天早上 8:45 依下方規則寄出，週一另寄本週摘要。提醒寄給任務主責人；沒有指定主責人時寄給負責部門的全部成員。</p></div>
+        <details class="help"><summary>寄送方式</summary><p>每天早上 8:45 依下方規則寄出，週一另寄本週摘要。提醒寄給任務主責人；沒有指定主責人時寄給負責部門的全部成員。</p></details></div>
       </div>
       <div class="rem">
         <div class="panel"><h3>提醒規則</h3><div id="remSettings"></div></div>
         <div class="panel"><h3 id="previewTitle">今天會寄出的提醒</h3><div id="remPreview" class="stack"></div></div>
-        <div class="panel" style="grid-column:1/-1"><h3>人員名冊與 Email</h3><div id="memberPanel"></div></div>
         <div class="panel" style="grid-column:1/-1"><h3>最近寄出紀錄</h3><div id="remLog"></div></div>
       </div>
     </div>
   </section>
-
-  <section id="rules">
+  <section id="people" data-nav="人員名冊">
+    <div class="wrap">
+      <div class="sec-head"><div><div class="eyebrow">人員名冊</div><h2>成員、部門與 Email</h2></div></div>
+      <div class="panel"><div id="memberPanel"></div></div>
+    </div>
+  </section>
+  <section id="rules" data-nav="流程規則">
     <div class="wrap">
       <div class="sec-head"><div><div class="eyebrow">規則</div><h2>討論後的流程</h2></div></div>
       <div class="rules">
-        <div class="rule"><b>修正要點</b>年度計畫化：每年 8 月訂定來年方向。</div>
-        <div class="rule"><b>同步管理</b>企禮專案也用甘特圖管理。</div>
+        <div class="rule"><b>主責與卡住</b>每個任務都有一位主責人。卡住要寫明在等誰，等老闆決策有時限，延後的天數會留下紀錄。</div>
+        <div class="rule"><b>年度計畫化</b>每年 8 月訂定來年方向；企禮專案也用甘特圖管理。</div>
         <div class="rule"><b>先國內、後國際</b>新品先在國內通路上架一個月做市場測試，依銷售數據與通路回饋調整後，再上架國際通路。</div>
         <div class="rule stop"><b>嚴禁回頭</b>階段核准定案後即鎖定。要修改，先提出變更申請，寫明原因與影響，經老闆核准才解鎖，過程全部留存。</div>
       </div>
@@ -531,7 +668,7 @@ textarea,input[type=text],input[type=search]{font:inherit;font-size:14px;width:1
   </section>
 </div>
 </main>
-<footer><div class="wrap">專案進度追蹤 · 內部新品依 2026/6 – 2027/9 年度規劃，外部設計案與企禮客製案各自排程</div></footer>
+<footer><div class="wrap">物外YSTUDIO 專案進度追蹤 · 內部新品依 2026/6 – 2027/9 年度規劃，外部設計案與企禮客製案各自排程</div></footer>
 
 <dialog id="drawer" aria-labelledby="dwTitle"><div class="dw" id="dw"></div></dialog>
 <div id="toast" class="toast" role="status" hidden></div>
